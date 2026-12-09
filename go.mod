@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/blevesearch/bleve/v2 v2.6.4
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/go-git/go-git/v5 v5.19.3
+	github.com/go-git/go-git/v5 v5.19.4
 	github.com/go-oauth2/oauth2/v4 v4.6.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gofrs/flock v0.13.2
@@ -75,7 +75,7 @@ require (
 	github.com/knights-analytics/ortgenai v0.3.6 // indirect
 	github.com/microsoft/onnxruntime/go v0.0.0-20261117191608-63163cb01727 // indirect
 	github.com/mschoch/smat v0.2.0 // indirect
-	github.com/pjbgf/sha1cd v0.7.0 // indirect
+	github.com/pjbgf/sha1cd v0.8.0 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
