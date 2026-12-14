@@ -86,6 +86,35 @@ func TestRender(t *testing.T) {
 			wantNotContains: []string{"onerror"},
 		},
 		{
+			name:            "notice",
+			input:           "> [!WARNING]\n> Destructive things follow.",
+			wantContains:    []string{`<div class="notice notice-warning">`, `<p class="notice-title">Warning</p>`, "Destructive things follow."},
+			wantNotContains: []string{"<blockquote"},
+		},
+		{
+			name:            "notice kind is case-insensitive and carries a custom title",
+			input:           "> [!note] Before you begin\n> Read this first.",
+			wantContains:    []string{`notice-note`, `<p class="notice-title">Before you begin</p>`, "Read this first."},
+			wantNotContains: []string{"Note</p>"},
+		},
+		{
+			name:            "unknown notice kind stays a blockquote",
+			input:           "> [!BOGUS]\n> Still a quote.",
+			wantContains:    []string{"<blockquote", "[!BOGUS]"},
+			wantNotContains: []string{`class="notice`},
+		},
+		{
+			name:            "nested notice marker stays a blockquote",
+			input:           "- item\n\n  > [!NOTE]\n  > Nested stays.",
+			wantContains:    []string{"<blockquote"},
+			wantNotContains: []string{`class="notice`},
+		},
+		{
+			name:         "notice survives the sanitizer with its classes",
+			input:        "> [!CAUTION]\n> **Careful.**",
+			wantContains: []string{`<div class="notice notice-caution">`, `<strong>Careful.</strong>`},
+		},
+		{
 			name:         "image alt survives the sanitizer",
 			resolve:      func(title, ns string) (string, bool) { return "", false },
 			input:        `![alt with + ? & and an em dash —](/_/attachments/x.png)`,

@@ -203,6 +203,32 @@ blockquote {
 	color: var(--fg-muted);
 }
 
+/* Notices: GitHub-style alert blocks (> [!WARNING]). Tinted panels coloured
+   from the palette tokens, so every skin and theme inherits the look. */
+.notice {
+	border: var(--border-w) solid color-mix(in srgb, var(--notice-colour) 45%, var(--bg));
+	border-radius: var(--radius);
+	background: color-mix(in srgb, var(--notice-colour) 10%, var(--bg));
+	padding: 0.5rem 0.9rem;
+	margin-bottom: var(--para-gap);
+}
+
+.notice > :last-child {
+	margin-bottom: 0;
+}
+
+.notice-title {
+	font-weight: 700;
+	color: var(--notice-colour);
+	margin-bottom: 0.25rem;
+}
+
+.notice-note      { --notice-colour: var(--accent); }
+.notice-tip       { --notice-colour: var(--primary); }
+.notice-important { --notice-colour: var(--fg-strong); }
+.notice-warning   { --notice-colour: var(--warning); }
+.notice-caution   { --notice-colour: var(--danger); }
+
 table {
 	border-collapse: collapse;
 	width: 100%;

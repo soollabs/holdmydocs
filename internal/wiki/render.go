@@ -18,7 +18,7 @@ var sanitizePolicy = newSanitizePolicy()
 
 func newSanitizePolicy() *bluemonday.Policy {
 	p := bluemonday.UGCPolicy()
-	p.AllowAttrs("class").OnElements("a", "span", "pre", "code", "div", "li")
+	p.AllowAttrs("class").OnElements("a", "span", "pre", "code", "div", "li", "p")
 	p.AllowAttrs("role").OnElements("a", "div", "sup")
 	p.AllowElements("input")
 	p.AllowAttrs("type", "checked", "disabled").OnElements("input")
@@ -39,12 +39,14 @@ func NewRenderer(resolve func(title, ns string) (slug string, ok bool)) *Rendere
 		parser: parser.New(parser.WithExtensions(
 			extension.NewGFMParser(),
 			extension.NewFootnoteParser(),
+			noticeParser{},
 		)),
 		html: goldmarkhtml.New(
 			goldmarkhtml.WithUnsafe(),
 			goldmarkhtml.WithExtensions(
 				extension.NewGFMHTMLRenderer(),
 				extension.NewFootnoteHTMLRenderer(),
+				noticeHTML{},
 			),
 		),
 		resolve: resolve,
