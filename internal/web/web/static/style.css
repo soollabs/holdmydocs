@@ -1045,6 +1045,72 @@ aside h2 {
 	border-left-color: var(--fg);
 }
 
+/* Editor syntax highlighting. CodeMirror's default style hard-codes light-theme
+   colours that vanish on dark palettes, so the editor maps markdown tokens to
+   these classes and they take their colours from the active palette. The
+   vocabulary matches the rendered page: weight for structure, slant for
+   emphasis, accent for links only, and muted colour for markers. Marker rules
+   come last, so a marker keeps its muted colour inside a styled element rather
+   than taking that element's decoration. */
+#cm-host .cm-editor .tok-heading {
+	color: var(--fg-strong);
+	font-weight: 700;
+}
+
+#cm-host .cm-editor .tok-emphasis {
+	font-style: italic;
+}
+
+#cm-host .cm-editor .tok-strong {
+	color: var(--fg-strong);
+	font-weight: 700;
+}
+
+#cm-host .cm-editor .tok-strikethrough {
+	text-decoration: line-through;
+}
+
+#cm-host .cm-editor .tok-link {
+	color: var(--accent);
+	text-decoration: underline;
+}
+
+#cm-host .cm-editor .tok-url,
+#cm-host .cm-editor .tok-labelName {
+	color: var(--accent);
+}
+
+/* Code content reads as body text, the way code reads on the rendered page,
+   where code is set apart by its surface rather than by colour. --primary is
+   this product's affordance colour and --accent its link colour, so neither
+   belongs on code. */
+#cm-host .cm-editor .tok-code,
+#cm-host .cm-editor .tok-keyword,
+#cm-host .cm-editor .tok-string,
+#cm-host .cm-editor .tok-string2,
+#cm-host .cm-editor .tok-literal,
+#cm-host .cm-editor .tok-number,
+#cm-host .cm-editor .tok-typeName,
+#cm-host .cm-editor .tok-className,
+#cm-host .cm-editor .tok-atom,
+#cm-host .cm-editor .tok-variableName,
+#cm-host .cm-editor .tok-propertyName,
+#cm-host .cm-editor .tok-macroName,
+#cm-host .cm-editor .tok-deleted {
+	color: var(--fg);
+}
+
+#cm-host .cm-editor .tok-quote,
+#cm-host .cm-editor .tok-comment,
+#cm-host .cm-editor .tok-contentSeparator,
+#cm-host .cm-editor .tok-escape {
+	color: var(--fg-muted);
+}
+
+#cm-host .cm-editor .tok-meta {
+	color: var(--fg-muted);
+}
+
 /* Editor toolbar */
 
 /* The toolbar stays in reach while the page scrolls through the document. */

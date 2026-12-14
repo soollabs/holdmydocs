@@ -935,6 +935,39 @@
       return EditorState.phrases.of(phrases);
     })();
 
+    // basicSetup carries CodeMirror's fixed light-theme highlight style, whose
+    // colours vanish on dark themes. The editor.js bundle exports HighlightStyle,
+    // tags and syntaxHighlighting for this map from markdown tags to the tok-*
+    // classes style.css colours from the active palette, so the editor follows
+    // the skin, palette and theme like the rest of the page.
+    const editorHighlightStyle = HMD.HighlightStyle.define([
+      { tag: [HMD.tags.heading, HMD.tags.heading1, HMD.tags.heading2, HMD.tags.heading3, HMD.tags.heading4, HMD.tags.heading5, HMD.tags.heading6], class: 'tok-heading' },
+      { tag: HMD.tags.emphasis, class: 'tok-emphasis' },
+      { tag: HMD.tags.strong, class: 'tok-strong' },
+      { tag: HMD.tags.strikethrough, class: 'tok-strikethrough' },
+      { tag: HMD.tags.link, class: 'tok-link' },
+      { tag: HMD.tags.url, class: 'tok-url' },
+      { tag: HMD.tags.labelName, class: 'tok-labelName' },
+      { tag: HMD.tags.quote, class: 'tok-quote' },
+      { tag: HMD.tags.contentSeparator, class: 'tok-contentSeparator' },
+      { tag: HMD.tags.comment, class: 'tok-comment' },
+      { tag: HMD.tags.monospace, class: 'tok-code' },
+      { tag: HMD.tags.escape, class: 'tok-escape' },
+      { tag: HMD.tags.string, class: 'tok-string' },
+      { tag: HMD.tags.regexp, class: 'tok-string2' },
+      { tag: [HMD.tags.keyword, HMD.tags.operatorKeyword, HMD.tags.controlKeyword, HMD.tags.definitionKeyword, HMD.tags.moduleKeyword], class: 'tok-keyword' },
+      { tag: [HMD.tags.atom, HMD.tags.bool], class: 'tok-atom' },
+      { tag: [HMD.tags.literal, HMD.tags.inserted], class: 'tok-literal' },
+      { tag: HMD.tags.number, class: 'tok-number' },
+      { tag: [HMD.tags.typeName, HMD.tags.namespace], class: 'tok-typeName' },
+      { tag: HMD.tags.className, class: 'tok-className' },
+      { tag: HMD.tags.variableName, class: 'tok-variableName' },
+      { tag: HMD.tags.propertyName, class: 'tok-propertyName' },
+      { tag: HMD.tags.macroName, class: 'tok-macroName' },
+      { tag: HMD.tags.deleted, class: 'tok-deleted' },
+      { tag: [HMD.tags.meta, HMD.tags.documentMeta, HMD.tags.annotation, HMD.tags.processingInstruction], class: 'tok-meta' }
+    ]);
+
     // Create the editor. zenState is defined before the listener references it. Lines
     // always wrap: the editor grows with the page, so a sideways scrollbar
     // would sit below the end of the document.
@@ -943,6 +976,7 @@
       extensions: [
         HMD.basicSetup,
         HMD.markdown(),
+        HMD.syntaxHighlighting(editorHighlightStyle),
         HMD.EditorView.cspNonce.of(window.hmdCSPNonce),
         editorPhrases,
         // Keep the cursor clear of the sticky toolbar when scrolling to it.

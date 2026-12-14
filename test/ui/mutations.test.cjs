@@ -117,7 +117,12 @@ function fixture(kind, responses) {
   const browser = new Element();
   const context = {
     console, document, location, navigator: { onLine: true },
-    HMD: { EditorView, basicSetup: {}, markdown: () => ({}) },
+    HMD: {
+      EditorView, basicSetup: {}, markdown: () => ({}),
+      HighlightStyle: { define: specs => specs },
+      tags: new Proxy({}, { get: (_, name) => ({ name: String(name) }) }),
+      syntaxHighlighting: highlighter => highlighter
+    },
     localStorage: {
       getItem: key => stored.get(key) ?? null,
       setItem: (key, value) => stored.set(key, String(value)),
