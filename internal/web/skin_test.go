@@ -289,19 +289,26 @@ func TestSkinPickerInputsAreContained(t *testing.T) {
 	}
 }
 
-// TestNoRawHexInWidgetCSS ensures widget styles use palette variables.
-func TestNoRawHexInWidgetCSS(t *testing.T) {
+// styleBlock returns the slice of the embedded stylesheet between two
+// comment markers, failing the test when either marker has moved.
+func styleBlock(t *testing.T, startMarker, endMarker string) string {
+	t.Helper()
 	css, err := webFS.ReadFile("web/static/style.css")
 	if err != nil {
 		t.Fatalf("reading embedded style.css: %v", err)
 	}
 	body := string(css)
-	start := strings.Index(body, "/* Calendar widget")
-	end := strings.Index(body, "/* History page checkboxes")
+	start := strings.Index(body, startMarker)
+	end := strings.Index(body, endMarker)
 	if start == -1 || end == -1 || end <= start {
-		t.Fatal("could not find the new widget CSS block in style.css (markers moved?)")
+		t.Fatalf("could not find the %s block in style.css (markers moved?)", startMarker)
 	}
-	block := body[start:end]
+	return body[start:end]
+}
+
+// TestNoRawHexInWidgetCSS ensures widget styles use palette variables.
+func TestNoRawHexInWidgetCSS(t *testing.T) {
+	block := styleBlock(t, "/* Calendar widget", "/* History page checkboxes")
 	if m := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`).FindString(block); m != "" {
 		t.Errorf("new widget CSS contains a raw hex colour %q; must derive colour from tokens", m)
 	}
@@ -310,17 +317,7 @@ func TestNoRawHexInWidgetCSS(t *testing.T) {
 // TestEditorSyntaxTokensUsePalette checks the editor's markdown token classes
 // take their colours from the palette rather than CodeMirror's fixed colours.
 func TestEditorSyntaxTokensUsePalette(t *testing.T) {
-	css, err := webFS.ReadFile("web/static/style.css")
-	if err != nil {
-		t.Fatalf("reading embedded style.css: %v", err)
-	}
-	body := string(css)
-	start := strings.Index(body, "/* Editor syntax highlighting")
-	end := strings.Index(body, "/* Editor toolbar */")
-	if start == -1 || end == -1 || end <= start {
-		t.Fatal("could not find the editor syntax highlighting block in style.css (markers moved?)")
-	}
-	block := body[start:end]
+	block := styleBlock(t, "/* Editor syntax highlighting", "/* Editor toolbar */")
 	if m := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`).FindString(block); m != "" {
 		t.Errorf("editor syntax CSS contains a raw hex colour %q; must derive colour from tokens", m)
 	}
