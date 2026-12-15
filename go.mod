@@ -10,7 +10,7 @@ require (
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gofrs/flock v0.13.2
 	github.com/google/jsonschema-go v0.4.4
-	github.com/knights-analytics/hugot v0.9.0
+	github.com/knights-analytics/hugot v0.9.1
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
@@ -51,6 +51,7 @@ require (
 	github.com/blevesearch/zapx/v17 v17.2.5 // indirect
 	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cyphar/filepath-securejoin v0.6.1 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/eliben/go-sentencepiece v0.7.0 // indirect
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376 // indirect
@@ -60,20 +61,21 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	github.com/golang/snappy v1.0.0 // indirect
-	github.com/gomlx/compute v0.1.33 // indirect
-	github.com/gomlx/compute-onnx v0.1.33 // indirect
+	github.com/gomlx/compute v0.1.41 // indirect
+	github.com/gomlx/compute-cuda v0.1.6 // indirect
+	github.com/gomlx/compute-onnx v0.1.42 // indirect
 	github.com/gomlx/exceptions v0.0.3 // indirect
-	github.com/gomlx/go-huggingface v0.4.40 // indirect
-	github.com/gomlx/go-xla v0.4.33 // indirect
-	github.com/gomlx/gomlx v0.28.39 // indirect
-	github.com/gomlx/onnx-gomlx v0.5.36 // indirect
+	github.com/gomlx/go-huggingface v0.4.49 // indirect
+	github.com/gomlx/go-xla v0.4.41 // indirect
+	github.com/gomlx/gomlx v0.28.48 // indirect
+	github.com/gomlx/onnx-gomlx v0.5.45 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
 	github.com/json-iterator/go v0.0.0-20171115153421-f7279a603ede // indirect
 	github.com/kevinburke/ssh_config v1.2.0 // indirect
 	github.com/knights-analytics/ortgenai v0.3.6 // indirect
-	github.com/microsoft/onnxruntime/go v0.0.0-20261117191608-63163cb01727 // indirect
+	github.com/microsoft/onnxruntime/go v0.0.0-20261212055758-f7dc7e6c9ae7 // indirect
 	github.com/mschoch/smat v0.2.0 // indirect
 	github.com/pjbgf/sha1cd v0.8.0 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
@@ -83,8 +85,8 @@ require (
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	go.etcd.io/bbolt v1.4.0 // indirect
-	golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d // indirect
-	golang.org/x/image v0.48.0 // indirect
+	golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f // indirect
+	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
