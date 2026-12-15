@@ -21,18 +21,16 @@ var noticeKinds = []string{"NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"}
 var KindNotice = ast.NewNodeKind("Notice")
 
 // Notice is a GitHub-style alert block: a top-level blockquote whose first
-// paragraph opens with a [!KIND] marker, optionally followed by a custom
-// title on the same line.
+// line contains only a [!KIND] marker.
 type Notice struct {
 	ast.BaseBlock
-	Type  string // normalised to upper case, e.g. "WARNING"
-	Title string // custom title, empty when the kind name is used
+	Type string // normalised to upper case, e.g. "WARNING"
 }
 
 func (n *Notice) Kind() ast.NodeKind { return KindNotice }
 
 func (n *Notice) Dump(_ []byte) *ast.NodeDump {
-	return ast.NewNodeDump(n, map[string]any{"Type": n.Type, "Title": n.Title})
+	return ast.NewNodeDump(n, map[string]any{"Type": n.Type})
 }
 
 // noticeTransformer turns matching top-level blockquotes into notices.
@@ -67,31 +65,24 @@ func parseNotice(bq *ast.Blockquote, reader text.Reader) *Notice {
 	if !ok {
 		return nil
 	}
-	if _, ok := p.FirstChild().(*ast.Text); !ok {
-		return nil
-	}
 	var line []byte
 	var remove []ast.Node
 	for c := p.FirstChild(); c != nil; c = c.NextSibling() {
 		t, ok := c.(*ast.Text)
 		if !ok {
-			break
+			return nil
 		}
 		line = append(line, t.Value.Bytes(reader.Source())...)
 		remove = append(remove, c)
-		if t.SoftLineBreak() {
+		if t.SoftLineBreak() || t.HardLineBreak() {
 			break
 		}
 	}
-	line = util.TrimLeftSpace(line)
-	if !bytes.HasPrefix(line, []byte("[!")) {
+	line = bytes.TrimSpace(line)
+	if !bytes.HasPrefix(line, []byte("[!")) || !bytes.HasSuffix(line, []byte("]")) {
 		return nil
 	}
-	end := bytes.IndexByte(line[2:], ']')
-	if end < 0 {
-		return nil
-	}
-	kind := strings.ToUpper(string(line[2 : 2+end]))
+	kind := strings.ToUpper(string(line[2 : len(line)-1]))
 	if !slices.Contains(noticeKinds, kind) {
 		return nil
 	}
@@ -101,22 +92,15 @@ func parseNotice(bq *ast.Blockquote, reader text.Reader) *Notice {
 	if p.FirstChild() == nil {
 		bq.RemoveChild(p)
 	}
-	return &Notice{
-		Type:  kind,
-		Title: strings.TrimSpace(string(util.TrimLeftSpace(line[2+end+1:]))),
-	}
+	return &Notice{Type: kind}
 }
 
 // renderNotice writes the notice as a tinted panel with a title paragraph.
 func renderNotice(w io.Writer, source []byte, n ast.Node, entering bool, rc renderer.Context) (ast.WalkStatus, error) {
 	notice := n.(*Notice)
 	if entering {
-		title := notice.Title
-		if title == "" {
-			title = capitalizeFirst(notice.Type)
-		}
 		_, _ = io.WriteString(w, `<div class="notice notice-`+strings.ToLower(notice.Type)+`"><p class="notice-title">`)
-		_, _ = goldmarkhtml.ContextTextWriter(rc).WriteString(title)
+		_, _ = goldmarkhtml.ContextTextWriter(rc).WriteString(capitalizeFirst(notice.Type))
 		_, _ = io.WriteString(w, "</p>")
 	} else {
 		_, _ = io.WriteString(w, "</div>")

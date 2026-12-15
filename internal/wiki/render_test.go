@@ -92,10 +92,34 @@ func TestRender(t *testing.T) {
 			wantNotContains: []string{"<blockquote"},
 		},
 		{
-			name:            "notice kind is case-insensitive and carries a custom title",
-			input:           "> [!note] Before you begin\n> Read this first.",
-			wantContains:    []string{`notice-note`, `<p class="notice-title">Before you begin</p>`, "Read this first."},
-			wantNotContains: []string{"Note</p>"},
+			name:            "notice kind is case-insensitive",
+			input:           "> [!note]\n> Read this first.",
+			wantContains:    []string{`notice-note`, `<p class="notice-title">Note</p>`, "<p>Read this first.</p>"},
+			wantNotContains: []string{"<blockquote"},
+		},
+		{
+			name:            "notice with a two-space hard break preserves its body",
+			input:           "> [!WARNING]  \n> Back up your files.",
+			wantContains:    []string{`<p class="notice-title">Warning</p>`, "<p>Back up your files.</p>"},
+			wantNotContains: []string{"<blockquote"},
+		},
+		{
+			name:            "notice with a backslash hard break preserves its body",
+			input:           "> [!WARNING]\\\n> Back up your files.",
+			wantContains:    []string{`<p class="notice-title">Warning</p>`, "<p>Back up your files.</p>"},
+			wantNotContains: []string{"<blockquote"},
+		},
+		{
+			name:            "notice marker followed by text stays a blockquote",
+			input:           "> [!NOTE] Before you begin\n> Read this first.",
+			wantContains:    []string{"<blockquote", "[!NOTE] Before you begin", "Read this first."},
+			wantNotContains: []string{`class="notice`},
+		},
+		{
+			name:            "notice marker followed by inline formatting stays a blockquote",
+			input:           "> [!NOTE] Before **you** begin\n> Read this first.",
+			wantContains:    []string{"<blockquote", "[!NOTE] Before <strong>you</strong> begin", "Read this first."},
+			wantNotContains: []string{`class="notice`},
 		},
 		{
 			name:            "unknown notice kind stays a blockquote",
