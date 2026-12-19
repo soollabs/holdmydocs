@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/blevesearch/bleve/v2 v2.6.4
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/go-git/go-git/v5 v5.19.4
+	github.com/go-git/go-git/v5 v5.19.5
 	github.com/go-oauth2/oauth2/v4 v4.6.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gofrs/flock v0.13.2
