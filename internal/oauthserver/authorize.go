@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	oauth2 "github.com/go-oauth2/oauth2/v4"
+	"hmd/internal/auth"
 )
 
 type pendingAuthorization struct {
@@ -34,6 +36,12 @@ type authorizationRequest struct {
 	ChallengeType string
 }
 
+// NamespaceOption describes one namespace a user may delegate in OAuth consent.
+type NamespaceOption struct {
+	Name     string
+	CanWrite bool
+}
+
 type AuthorizationPrompt struct {
 	Handle              string
 	User                string
@@ -44,6 +52,7 @@ type AuthorizationPrompt struct {
 	RequestedScopes     []string
 	AvailableScopes     []string
 	NamespaceNames      []string
+	NamespaceOptions    []NamespaceOption
 	AdminScopeRequested bool
 }
 
@@ -319,6 +328,13 @@ func (s *Service) prompt(handle string, pending *pendingAuthorization, user stri
 	if parsed != nil {
 		host = parsed.Host
 	}
+	options := make([]NamespaceOption, 0, len(namespaceNames))
+	for _, ns := range namespaceNames {
+		options = append(options, NamespaceOption{
+			Name:     ns,
+			CanWrite: s.auth.UserCanAccessNamespace(user, ns, auth.ScopeWrite, false),
+		})
+	}
 	return &AuthorizationPrompt{
 		Handle: handle, User: user, ClientID: pending.request.ClientID,
 		ClientName: pending.request.ClientName, RedirectHost: host,
@@ -326,6 +342,7 @@ func (s *Service) prompt(handle string, pending *pendingAuthorization, user stri
 		RequestedScopes:     append([]string(nil), pending.request.Scopes...),
 		AvailableScopes:     available,
 		NamespaceNames:      append([]string(nil), namespaceNames...),
+		NamespaceOptions:    options,
 		AdminScopeRequested: slices.Contains(available, adminScope),
 	}
 }
@@ -362,6 +379,12 @@ func (s *Service) BindAuthorization(handle, flowCookie, user, session string) er
 // CompleteAuthorization consumes the pending request, creates the consent
 // grant and one-use code atomically, and returns the validated redirect.
 func (s *Service) CompleteAuthorization(handle, flowCookie, user, session string, approve bool, scopes, namespaceMode string, namespaces, currentNamespaces []string) (string, error) {
+	return s.CompleteAuthorizationWithGrants(handle, flowCookie, user, session, approve, scopes, namespaceMode, namespaces, nil, currentNamespaces)
+}
+
+// CompleteAuthorizationWithGrants is CompleteAuthorization with optional
+// per-namespace read/write roles.
+func (s *Service) CompleteAuthorizationWithGrants(handle, flowCookie, user, session string, approve bool, scopes, namespaceMode string, namespaces []string, namespaceGrants map[string]auth.NamespaceRole, currentNamespaces []string) (string, error) {
 	pending, err := s.claimPending(handle, flowCookie)
 	if err != nil {
 		return "", err
@@ -400,6 +423,7 @@ func (s *Service) CompleteAuthorization(handle, flowCookie, user, session string
 	if !scopeSubset(grantedScopes, s.auth.Prefs(user).Scopes) {
 		return "", &ProtocolError{Code: "invalid_scope", Description: "your current HMD permissions do not allow these scopes", Status: http.StatusBadRequest}
 	}
+	var cleanGrants map[string]auth.NamespaceRole
 	if slices.Contains(grantedScopes, adminScope) {
 		// The admin scope is an explicit administrator grant and always
 		// carries unrestricted namespace access, regardless of browser fields.
@@ -408,14 +432,41 @@ func (s *Service) CompleteAuthorization(handle, flowCookie, user, session string
 	} else if namespaceMode == "all" {
 		namespaces = nil
 	} else if namespaceMode == "selected" {
-		if len(namespaces) == 0 {
-			return "", invalidRequest("select at least one namespace or explicitly allow all namespaces")
+		if len(namespaceGrants) > 0 {
+			cleanGrants = make(map[string]auth.NamespaceRole, len(namespaceGrants))
+			selectedNames := make([]string, 0, len(namespaceGrants))
+			for ns, role := range namespaceGrants {
+				if role == "" {
+					continue
+				}
+				if !role.Valid() {
+					return "", invalidRequest("invalid namespace role")
+				}
+				if role == auth.NamespaceRoleWrite && (!scopeSubset([]string{"write"}, grantedScopes) ||
+					!s.auth.UserCanAccessNamespace(user, ns, auth.ScopeWrite, false)) {
+					return "", &ProtocolError{Code: "invalid_scope", Description: "write access is not allowed for this namespace", Status: http.StatusBadRequest}
+				}
+				cleanGrants[ns] = role
+				selectedNames = append(selectedNames, ns)
+			}
+			if len(selectedNames) == 0 {
+				return "", invalidRequest("select at least one namespace or explicitly allow all namespaces")
+			}
+			selected, err := validateNamespaceSelection(selectedNames, currentNamespaces)
+			if err != nil {
+				return "", err
+			}
+			namespaces = selected
+		} else {
+			if len(namespaces) == 0 {
+				return "", invalidRequest("select at least one namespace or explicitly allow all namespaces")
+			}
+			selected, err := validateNamespaceSelection(namespaces, currentNamespaces)
+			if err != nil {
+				return "", err
+			}
+			namespaces = selected
 		}
-		selected, err := validateNamespaceSelection(namespaces, currentNamespaces)
-		if err != nil {
-			return "", err
-		}
-		namespaces = selected
 	} else {
 		return "", &ProtocolError{Code: "invalid_request", Description: "choose selected namespaces or explicitly allow all namespaces", Status: http.StatusBadRequest}
 	}
@@ -433,11 +484,13 @@ func (s *Service) CompleteAuthorization(handle, flowCookie, user, session string
 		ID: grantID, User: user, ClientID: client.ID,
 		Issuer: s.options.Issuer, Resource: pending.request.Resource,
 		Scopes: grantedScopes, NamespaceMode: namespaceMode,
-		Namespaces: append([]string{}, namespaces...),
-		CreatedAt:  now, ExpiresAt: now.Add(grantFamilyTTL),
+		Namespaces:      append([]string{}, namespaces...),
+		NamespaceGrants: maps.Clone(cleanGrants),
+		CreatedAt:       now, ExpiresAt: now.Add(grantFamilyTTL),
 	}
 	if namespaceMode == "all" {
 		grant.Namespaces = nil
+		grant.NamespaceGrants = nil
 	}
 	family := FamilyRecord{ID: familyID, GrantID: grantID, ExpiresAt: grant.ExpiresAt}
 
@@ -450,6 +503,9 @@ func (s *Service) CompleteAuthorization(handle, flowCookie, user, session string
 	ctx = context.WithValue(ctx, trustedResourceKey, pending.request.Resource)
 	ctx = context.WithValue(ctx, trustedNamespaceModeKey, namespaceMode)
 	ctx = context.WithValue(ctx, trustedNamespacesKey, grant.Namespaces)
+	if len(grant.NamespaceGrants) > 0 {
+		ctx = context.WithValue(ctx, trustedNamespaceGrantsKey, grant.NamespaceGrants)
+	}
 	ctx = context.WithValue(ctx, trustedRefreshGenKey, "0")
 	ctx = context.WithValue(ctx, trustedScopeKey, strings.Join(grantedScopes, " "))
 	request = request.WithContext(ctx)

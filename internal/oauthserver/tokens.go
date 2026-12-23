@@ -6,12 +6,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-oauth2/oauth2/v4"
 	"github.com/go-oauth2/oauth2/v4/models"
+	"hmd/internal/auth"
 )
 
 var errOAuthTransactionRequired = errors.New("OAuth state mutation requires a store transaction")
@@ -103,6 +105,7 @@ func tokenRecordFromInfo(info oauth2.TokenInfo) TokenRecord {
 		record.Resource = extension.Get("hmd_resource")
 		record.NamespaceMode = extension.Get("hmd_namespace_mode")
 		record.Namespaces = extension["hmd_namespaces"]
+		record.NamespaceGrants = decodeNamespaceGrants(extension["hmd_namespace_grants"])
 		record.RefreshGeneration, _ = strconv.ParseUint(extension.Get("hmd_refresh_generation"), 10, 64)
 	}
 	return record
@@ -177,7 +180,7 @@ func tokenInfo(record TokenRecord, code, access, refresh string) *models.Token {
 	if !record.RefreshExpiresAt.IsZero() {
 		token.SetRefreshExpiresIn(record.RefreshExpiresAt.Sub(record.CreatedAt))
 	}
-	token.SetExtension(url.Values{
+	ext := url.Values{
 		"hmd_grant_id":           {record.GrantID},
 		"hmd_family_id":          {record.FamilyID},
 		"hmd_issuer":             {record.Issuer},
@@ -185,8 +188,46 @@ func tokenInfo(record TokenRecord, code, access, refresh string) *models.Token {
 		"hmd_namespace_mode":     {record.NamespaceMode},
 		"hmd_namespaces":         append([]string(nil), record.Namespaces...),
 		"hmd_refresh_generation": {strconv.FormatUint(record.RefreshGeneration, 10)},
-	})
+	}
+	if len(record.NamespaceGrants) > 0 {
+		ext["hmd_namespace_grants"] = encodeNamespaceGrants(record.NamespaceGrants)
+	}
+	token.SetExtension(ext)
 	return token
+}
+
+func encodeNamespaceGrants(grants map[string]auth.NamespaceRole) []string {
+	if len(grants) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(grants))
+	for ns := range grants {
+		keys = append(keys, ns)
+	}
+	slices.Sort(keys)
+	out := make([]string, 0, len(keys))
+	for _, ns := range keys {
+		out = append(out, ns+"="+string(grants[ns]))
+	}
+	return out
+}
+
+func decodeNamespaceGrants(values []string) map[string]auth.NamespaceRole {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make(map[string]auth.NamespaceRole, len(values))
+	for _, item := range values {
+		ns, rawRole, ok := strings.Cut(item, "=")
+		role := auth.NamespaceRole(rawRole)
+		if ok && ns != "" && role.Valid() {
+			out[ns] = role
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func (s tokenStore) RemoveByCode(ctx context.Context, code string) error {

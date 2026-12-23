@@ -67,7 +67,7 @@ func TestNamespaceSchemaMatchesNamespaceConfig(t *testing.T) {
 // identity, tokens and scopes) is not a preference and is listed here so a new
 // field must be classified deliberately.
 func TestPreferencesSchemaMatchesUserRecord(t *testing.T) {
-	account := []string{"hash", "oidc.issuer", "oidc.subject", "tokens", "scopes"}
+	account := []string{"hash", "oidc.issuer", "oidc.subject", "tokens", "scopes", "namespace_access.mode", "namespace_access.grants", "can_create_namespaces"}
 	var want []string
 	for _, key := range tagKeys(reflect.TypeFor[auth.UserRecord](), "json", "") {
 		if !slices.Contains(account, key) {

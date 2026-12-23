@@ -44,11 +44,17 @@ func (a *API) Sync(ctx context.Context) (SyncStatus, error) {
 		status.State, status.Detail = state, detail
 		return status, nil
 	}
-	status.PagesChanged = result.ChangedPaths
+	for _, p := range result.ChangedPaths {
+		if a.commitAllowed(ctx, []string{p}) {
+			status.PagesChanged = append(status.PagesChanged, p)
+		}
+	}
 	for _, commit := range result.Commits {
-		status.Commits = append(status.Commits, SyncCommit{
-			Hash: commit.Hash, Message: commit.Message, Author: commit.Author, When: commit.When,
-		})
+		if commit.Path == "" || a.commitAllowed(ctx, []string{commit.Path}) {
+			status.Commits = append(status.Commits, SyncCommit{
+				Hash: commit.Hash, Message: commit.Message, Author: commit.Author, When: commit.When,
+			})
+		}
 	}
 	return status, nil
 }

@@ -161,5 +161,5 @@ func (app *App) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/_/oauth/authorize?request="+url.QueryEscape(continuation), http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, app.landingPath(), http.StatusSeeOther)
+	http.Redirect(w, r, app.landingPathForUser(username), http.StatusSeeOther)
 }

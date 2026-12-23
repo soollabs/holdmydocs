@@ -1808,6 +1808,12 @@ func (s *Store) isAncestor(ancestor, descendant plumbing.Hash) (bool, error) {
 
 // Diff returns the unified diff for a specific file between two commits.
 func (s *Store) Diff(filename, hashA, hashB string) (string, error) {
+	return s.DiffPaths(filename, hashA, filename, hashB)
+}
+
+// DiffPaths returns the unified diff between pathA at hashA and pathB at hashB,
+// matching only changes whose endpoints lie on those authorised paths.
+func (s *Store) DiffPaths(pathA, hashA, pathB, hashB string) (string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -1836,7 +1842,9 @@ func (s *Store) Diff(filename, hashA, hashB string) (string, error) {
 
 	var fileChanges object.Changes
 	for _, c := range changes {
-		if c.From.Name == filename || c.To.Name == filename {
+		fromOK := c.From.Name == "" || c.From.Name == pathA || c.From.Name == pathB
+		toOK := c.To.Name == "" || c.To.Name == pathA || c.To.Name == pathB
+		if fromOK && toOK && (c.From.Name != "" || c.To.Name != "") {
 			fileChanges = append(fileChanges, c)
 		}
 	}

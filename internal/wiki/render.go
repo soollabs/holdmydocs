@@ -77,7 +77,14 @@ func wrapTables(h string) string {
 
 // Render renders body for an authenticated viewer using the page's namespace for link resolution.
 func (r *Renderer) Render(body, ns string) (htmltemplate.HTML, error) {
-	body = r.processWikiLinks(body, ns)
+	return r.RenderFiltered(body, ns, nil)
+}
+
+// RenderFiltered renders body for an authenticated viewer, treating wiki-links
+// whose resolved slug fails allow as missing so callers cannot probe forbidden
+// namespaces. A nil allow permits every resolved target.
+func (r *Renderer) RenderFiltered(body, ns string, allow func(slug string) bool) (htmltemplate.HTML, error) {
+	body = r.processWikiLinks(body, ns, allow)
 	htmlStr, err := r.convert(body)
 	if err != nil {
 		return "", err
@@ -85,7 +92,7 @@ func (r *Renderer) Render(body, ns string) (htmltemplate.HTML, error) {
 	return htmltemplate.HTML(htmlStr), nil
 }
 
-func (r *Renderer) processWikiLinks(body, ns string) string {
+func (r *Renderer) processWikiLinks(body, ns string, allow func(slug string) bool) string {
 	return WikiLinkOrCodeRE.ReplaceAllStringFunc(body, func(match string) string {
 		if !strings.HasPrefix(match, "[[") {
 			return match
@@ -93,7 +100,7 @@ func (r *Renderer) processWikiLinks(body, ns string) string {
 		title := match[2 : len(match)-2]
 		escaped := html.EscapeString(title)
 
-		if slug, ok := r.resolve(title, ns); ok {
+		if slug, ok := r.resolve(title, ns); ok && (allow == nil || allow(slug)) {
 			return fmt.Sprintf(`<a class="wiki" href="%s"><span class="br">[[</span>%s<span class="br">]]</span></a>`, PageURL(slug), escaped)
 		}
 		// Guess a namespace-local slug so the link can create the page in the correct namespace.

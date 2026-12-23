@@ -20,6 +20,7 @@ func TestHealthReportsStalePagesFromGitHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, _ := newMutationAPI(t, index)
+	a.SetNamespaces(wiki.NamespaceRegistry{"blog": {}, "notes": {}})
 	for _, slug := range []string{"blog/old-page", "notes/old-page"} {
 		if _, err := a.SavePage(writeCtx(), SavePageInput{Slug: slug, Title: slug, Body: "content"}); err != nil {
 			t.Fatalf("SavePage(%q): %v", slug, err)

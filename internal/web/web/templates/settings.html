@@ -124,13 +124,17 @@
 		{{end}}
 		{{if .Settings.TokenError}}{{$tokenError := component "notice" "variant" "danger" "role" "alert"}}{{template "ui-notice-start" $tokenError}}{{.Settings.TokenError}}{{template "ui-notice-end" $tokenError}}{{end}}
 		{{range .Settings.Tokens}}
-		<div class="settings-row">
-			<span class="settings-row-label">{{.Name}}</span>
-			<span class="token-meta">{{.ScopeLabel}} &middot; {{.NamespaceLabel}}</span>
-			<span class="token-meta">{{t "settings.tokens.created" "Created" .Created}} &middot; {{t "settings.tokens.expires" "Expires" .Expires}}</span>
+		<div class="settings-row token-row">
+			<div class="token-info">
+				<div class="token-head">
+					<span class="token-name">{{.Name}}</span>
+					<span class="token-meta">{{.ScopeLabel}} &middot; {{.NamespaceLabel}}</span>
+				</div>
+				<span class="token-meta">{{t "settings.tokens.created" "Created" .Created}} &middot; {{t "settings.tokens.expires" "Expires" .Expires}}</span>
+			</div>
 			<form method="POST" action="/_/api/settings/tokens/revoke" class="settings-inline-form js-token-revoke">{{template "csrf" $}}{{template "json-required" $}}
 				<input type="hidden" name="label" value="{{.Name}}">
-				{{template "ui-button" (button (t "settings.tokens.revoke") "danger" "type" "submit")}}
+				{{template "ui-button" (button (t "settings.tokens.revoke") "danger" "size" "compact" "type" "submit")}}
 			</form>
 		</div>
 		{{end}}
@@ -156,11 +160,11 @@
 					{{end}}
 				</span>
 			{{template "ui-field-end" $fieldSlot7}}</div>
-			<div class="settings-row">{{$fieldSlot8 := component "field" "id" "namespaces" "layout" "bare"}}{{template "ui-field-slot-start" $fieldSlot8}}
+			<div class="settings-row settings-row--top">{{$fieldSlot8 := component "field" "id" "namespaces" "layout" "bare"}}{{template "ui-field-slot-start" $fieldSlot8}}
 				<span class="settings-row-label">{{t "settings.namespaces.label"}}</span>
-				<span class="scope-checks">
-					{{range .Settings.TokenNamespaces}}{{$namespaceChoice := component "choice" "id" (printf "token-namespace-%s" .) "type" "checkbox"}}{{template "ui-choice-slot-start" $namespaceChoice}}<label class="scope-check"><input type="checkbox" name="namespaces" value="{{.}}"> {{.}}</label>{{template "ui-choice-end" $namespaceChoice}}{{end}}
-				</span>
+				<div class="ns-picker-list">
+					{{range .Settings.TokenNamespaceOptions}}<div class="ns-picker-row">{{$namespaceChoice := component "choice" "id" (printf "token-namespace-%s" .Name) "type" "checkbox"}}{{template "ui-choice-slot-start" $namespaceChoice}}<label class="scope-check"><input type="checkbox" name="namespaces" value="{{.Name}}"> {{.Name}}</label>{{template "ui-choice-end" $namespaceChoice}}{{if .CanWrite}}<select class="ns-role-select is-inactive" data-token-ns-role="{{.Name}}" aria-label="{{t "settings.tokens.namespace_role_aria" "Namespace" .Name}}" disabled><option value="write">{{t "settings.tokens.role_write"}}</option><option value="read">{{t "settings.tokens.role_read"}}</option></select>{{end}}</div>{{end}}
+				</div>
 			{{template "ui-field-end" $fieldSlot8}}</div>
 			<p class="settings-note">{{t "settings.tokens.scopes_help"}} {{tl "settings.tokens.preferences_grants" "Scope" (code "preferences")}}{{if .CanViewSettings}} {{tl "settings.tokens.admin_grants" "Scope" (code "admin")}}{{end}}</p>
 			<div class="settings-actions">
@@ -315,6 +319,21 @@
 			saveDraft();
 		});
 	});
+	var tokenForm = document.querySelector('form[action="/_/api/settings/tokens"]');
+	if (tokenForm) {
+		function syncTokenRoles() {
+			var hasWrite = !!tokenForm.querySelector('input[name="scopes"][value="write"]:checked');
+			var hasAdmin = !!tokenForm.querySelector('input[name="scopes"][value="admin"]:checked');
+			tokenForm.querySelectorAll('select[data-token-ns-role]').forEach(function (sel) {
+				var box = tokenForm.querySelector('input[name="namespaces"][value="' + CSS.escape(sel.dataset.tokenNsRole) + '"]');
+				var inactive = hasAdmin || !hasWrite || !box || !box.checked;
+				sel.disabled = inactive;
+				sel.classList.toggle('is-inactive', inactive);
+			});
+		}
+		tokenForm.addEventListener('change', syncTokenRoles);
+		syncTokenRoles();
+	}
 })();
 </script>
 {{end}}

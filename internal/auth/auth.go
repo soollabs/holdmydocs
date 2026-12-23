@@ -27,12 +27,13 @@ import (
 )
 
 type tokenRecord struct {
-	Name       string    `json:"name"`
-	Digest     string    `json:"digest"`
-	Created    time.Time `json:"created"`
-	Expires    time.Time `json:"expires,omitzero"`
-	Scopes     []string  `json:"scopes"`
-	Namespaces []string  `json:"namespaces,omitempty"`
+	Name            string                   `json:"name"`
+	Digest          string                   `json:"digest"`
+	Created         time.Time                `json:"created"`
+	Expires         time.Time                `json:"expires,omitzero"`
+	Scopes          []string                 `json:"scopes"`
+	Namespaces      []string                 `json:"namespaces,omitempty"`
+	NamespaceGrants map[string]NamespaceRole `json:"namespace_grants,omitempty"`
 }
 
 func (t tokenRecord) expired() bool {
@@ -42,18 +43,21 @@ func (t tokenRecord) expired() bool {
 func (t tokenRecord) Expired() bool { return t.expired() }
 
 type cachedToken struct {
-	user       string
-	scopes     []string
-	namespaces []string
-	expires    time.Time
+	user            string
+	scopes          []string
+	namespaces      []string
+	namespaceGrants map[string]NamespaceRole
+	expires         time.Time
 }
 
 type tokenPrincipal struct {
-	User       string
-	Namespaces []string
-	Scopes     []string
-	GrantID    string
-	FamilyID   string
+	User            string
+	Digest          string
+	Namespaces      []string
+	NamespaceGrants map[string]NamespaceRole
+	Scopes          []string
+	GrantID         string
+	FamilyID        string
 }
 
 func (p tokenPrincipal) HasScope(need scope) bool {
@@ -64,12 +68,31 @@ func (p tokenPrincipal) HasScope(need scope) bool {
 }
 
 func (p tokenPrincipal) Restricted() bool {
-	return !p.HasScope(scopeAdmin) && p.Namespaces != nil
+	return !p.HasScope(scopeAdmin) && (p.Namespaces != nil || p.NamespaceGrants != nil)
 }
 
 func (p tokenPrincipal) AllowsNamespace(namespace string) bool {
 	if !p.Restricted() {
 		return true
+	}
+	if p.NamespaceGrants != nil {
+		_, ok := p.NamespaceGrants[namespace]
+		return ok
+	}
+	return slices.Contains(p.Namespaces, namespace)
+}
+
+// AllowsNamespaceFor reports whether the token permits action scope need in namespace.
+func (p tokenPrincipal) AllowsNamespaceFor(namespace string, need scope) bool {
+	if !p.HasScope(need) {
+		return false
+	}
+	if !p.Restricted() {
+		return true
+	}
+	if p.NamespaceGrants != nil {
+		role, ok := p.NamespaceGrants[namespace]
+		return ok && role.Allows(need)
 	}
 	return slices.Contains(p.Namespaces, namespace)
 }
@@ -77,6 +100,11 @@ func (p tokenPrincipal) AllowsNamespace(namespace string) bool {
 func (p tokenPrincipal) AllowsSlug(slug string) bool {
 	namespace, _, _ := strings.Cut(slug, "/")
 	return p.AllowsNamespace(namespace)
+}
+
+func (p tokenPrincipal) AllowsSlugFor(slug string, need scope) bool {
+	namespace, _, _ := strings.Cut(slug, "/")
+	return p.AllowsNamespaceFor(namespace, need)
 }
 
 type scope string
@@ -122,15 +150,17 @@ func MigrateLegacyScopes(scopes []string) ([]string, bool) {
 }
 
 type userRecord struct {
-	Hash      string        `json:"hash"`
-	OIDC      *oidcIdentity `json:"oidc,omitempty"`
-	GitAuthor string        `json:"git_author,omitempty"`
-	Tokens    []tokenRecord `json:"tokens,omitempty"`
-	Palette   string        `json:"palette,omitempty"`
-	FontUI    string        `json:"font_ui,omitempty"`
-	FontMono  string        `json:"font_mono,omitempty"`
-	Skin      string        `json:"skin,omitempty"`
-	Scopes    []string      `json:"scopes"`
+	Hash                string           `json:"hash"`
+	OIDC                *oidcIdentity    `json:"oidc,omitempty"`
+	GitAuthor           string           `json:"git_author,omitempty"`
+	Tokens              []tokenRecord    `json:"tokens,omitempty"`
+	Palette             string           `json:"palette,omitempty"`
+	FontUI              string           `json:"font_ui,omitempty"`
+	FontMono            string           `json:"font_mono,omitempty"`
+	Skin                string           `json:"skin,omitempty"`
+	Scopes              []string         `json:"scopes"`
+	NamespaceAccess     *NamespaceAccess `json:"namespace_access,omitempty"`
+	CanCreateNamespaces bool             `json:"can_create_namespaces,omitempty"`
 }
 
 type oidcIdentity struct {
@@ -279,15 +309,17 @@ func (s sessionRecord) expired() bool {
 }
 
 type Auth struct {
-	usersFile     string
-	sessionsFile  string
-	users         map[string]userRecord    // username -> record
-	sessions      map[string]sessionRecord // token -> session
-	tokenCache    map[string]cachedToken   // PAT digest -> user + expiry
-	loginAttempts map[string]loginAttempt
-	oauthVerifier OAuthBearerVerifier
-	bcryptSem     chan struct{}
-	mu            sync.RWMutex
+	usersFile      string
+	sessionsFile   string
+	namespacesFile string
+	users          map[string]userRecord      // username -> record
+	sessions       map[string]sessionRecord   // token -> session
+	nsPolicies     map[string]NamespacePolicy // namespace -> signed-in access policy
+	tokenCache     map[string]cachedToken     // PAT digest -> user + expiry
+	loginAttempts  map[string]loginAttempt
+	oauthVerifier  OAuthBearerVerifier
+	bcryptSem      chan struct{}
+	mu             sync.RWMutex
 }
 
 // OAuthBearerVerifier resolves an OAuth access token using live grant and user
@@ -354,6 +386,11 @@ func normaliseUserRecord(name string, rec userRecord) (userRecord, error) {
 		return userRecord{}, fmt.Errorf("user %q scopes: %w", name, err)
 	}
 	rec.Scopes = scopes
+	access, err := normaliseNamespaceAccess(rec.NamespaceAccess)
+	if err != nil {
+		return userRecord{}, fmt.Errorf("user %q namespace_access: %w", name, err)
+	}
+	rec.NamespaceAccess = access
 	if len(rec.Tokens) > maxTokensPerUser {
 		return userRecord{}, fmt.Errorf("user %q has too many tokens", name)
 	}
@@ -384,6 +421,14 @@ func normaliseUserRecord(name string, rec userRecord) (userRecord, error) {
 			return userRecord{}, fmt.Errorf("user %q token %q namespaces: %w", name, token.Name, err)
 		}
 		token.Namespaces = namespaces
+		grants, err := normaliseNamespaceGrants(token.NamespaceGrants)
+		if err != nil {
+			return userRecord{}, fmt.Errorf("user %q token %q namespace_grants: %w", name, token.Name, err)
+		}
+		token.NamespaceGrants = grants
+		if len(grants) > 0 {
+			token.Namespaces = sortedGrantNamespaces(grants)
+		}
 	}
 	return rec, nil
 }
@@ -404,13 +449,15 @@ func Open(cfg Options) (*Auth, error) {
 
 	usersFile := filepath.Join(cfg.AppDir, "users.json")
 	auth := &Auth{
-		usersFile:     usersFile,
-		sessionsFile:  filepath.Join(cfg.AppDir, "sessions.json"),
-		users:         make(map[string]userRecord),
-		sessions:      make(map[string]sessionRecord),
-		tokenCache:    make(map[string]cachedToken),
-		loginAttempts: make(map[string]loginAttempt),
-		bcryptSem:     make(chan struct{}, 4),
+		usersFile:      usersFile,
+		sessionsFile:   filepath.Join(cfg.AppDir, "sessions.json"),
+		namespacesFile: filepath.Join(cfg.AppDir, "namespaces.json"),
+		users:          make(map[string]userRecord),
+		sessions:       make(map[string]sessionRecord),
+		nsPolicies:     make(map[string]NamespacePolicy),
+		tokenCache:     make(map[string]cachedToken),
+		loginAttempts:  make(map[string]loginAttempt),
+		bcryptSem:      make(chan struct{}, 4),
 	}
 
 	if err := tightenRegularFile(usersFile); err != nil && !os.IsNotExist(err) {
@@ -444,7 +491,13 @@ func Open(cfg Options) (*Auth, error) {
 			}
 			auth.users[name] = rec
 			for _, token := range rec.Tokens {
-				auth.tokenCache[token.Digest] = cachedToken{user: name, scopes: append([]string(nil), token.Scopes...), namespaces: append([]string(nil), token.Namespaces...), expires: token.Expires}
+				auth.tokenCache[token.Digest] = cachedToken{
+					user:            name,
+					scopes:          append([]string(nil), token.Scopes...),
+					namespaces:      append([]string(nil), token.Namespaces...),
+					namespaceGrants: cloneNamespaceGrants(token.NamespaceGrants),
+					expires:         token.Expires,
+				}
 			}
 		}
 		if migrated {
@@ -483,6 +536,10 @@ func Open(cfg Options) (*Auth, error) {
 		}
 	}
 
+	if err := auth.loadNamespacePolicies(); err != nil {
+		return nil, err
+	}
+
 	return auth, nil
 }
 
@@ -501,22 +558,15 @@ func tightenRegularFile(path string) error {
 }
 
 func (a *Auth) AddUser(name, password string) error {
-	return a.addUser(name, password, scopeNames(allScopes))
+	return a.addUserFull(name, password, scopeNames(allScopes), false, nil)
 }
 
 // AddUserWithScopes creates a user with its final policy in one persisted update.
 func (a *Auth) AddUserWithScopes(name, password string, scopes []string) error {
-	normalised, err := normaliseScopes(scopes, allScopes)
-	if err != nil {
-		return err
-	}
-	if len(normalised) == 0 {
-		return fmt.Errorf("user scopes cannot be empty")
-	}
-	return a.addUser(name, password, normalised)
+	return a.AddUserWithPolicy(name, password, scopes, false, nil)
 }
 
-func (a *Auth) addUser(name, password string, scopes []string) error {
+func (a *Auth) addUserFull(name, password string, scopes []string, canCreateNS bool, access *NamespaceAccess) error {
 	if !validUsername(name) {
 		return fmt.Errorf("invalid username")
 	}
@@ -536,6 +586,8 @@ func (a *Auth) addUser(name, password string, scopes []string) error {
 	rec := a.users[name]
 	rec.Hash = string(hash)
 	rec.Scopes = append([]string(nil), scopes...)
+	rec.CanCreateNamespaces = canCreateNS
+	rec.NamespaceAccess = cloneNamespaceAccess(access)
 	a.users[name] = rec
 	err = a.save()
 	if err == nil {
@@ -605,10 +657,12 @@ func (a *Auth) HasUsers() bool {
 
 // UserSummary is one row in the settings-page user list.
 type UserSummary struct {
-	Name     string
-	Has      map[string]bool
-	Password bool
-	SSO      bool
+	Name                string
+	Has                 map[string]bool
+	Password            bool
+	SSO                 bool
+	CanCreateNamespaces bool
+	NamespaceGrants     map[string]NamespaceRole
 }
 
 // Users lists every user, sorted by name, for the settings page.
@@ -621,7 +675,18 @@ func (a *Auth) Users() []UserSummary {
 		for _, s := range allScopes {
 			has[string(s)] = rec.hasScope(s)
 		}
-		out = append(out, UserSummary{Name: name, Has: has, Password: rec.Hash != "", SSO: rec.OIDC != nil})
+		var grants map[string]NamespaceRole
+		if rec.NamespaceAccess != nil {
+			grants = cloneNamespaceGrants(rec.NamespaceAccess.Grants)
+		}
+		out = append(out, UserSummary{
+			Name:                name,
+			Has:                 has,
+			Password:            rec.Hash != "",
+			SSO:                 rec.OIDC != nil,
+			CanCreateNamespaces: rec.CanCreateNamespaces,
+			NamespaceGrants:     grants,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
@@ -700,6 +765,12 @@ func EffectiveTokenScopes(userScopes, tokenScopes []string) []string {
 
 // AddToken mints a personal access token for name, labelled label, expiring at expires (zero = never).
 func (a *Auth) AddToken(name, label string, expires time.Time, scopes, namespaces []string) (string, error) {
+	return a.AddTokenWithGrants(name, label, expires, scopes, namespaces, nil)
+}
+
+// AddTokenWithGrants mints a personal access token with optional per-namespace
+// read/write roles. Admin tokens always drop namespace restrictions.
+func (a *Auth) AddTokenWithGrants(name, label string, expires time.Time, scopes, namespaces []string, namespaceGrants map[string]NamespaceRole) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	rec, ok := a.users[name]
@@ -729,9 +800,30 @@ func (a *Auth) AddToken(name, label string, expires time.Time, scopes, namespace
 			return "", fmt.Errorf("user %q does not have scope %q", name, scopeName)
 		}
 	}
-	normalisedNamespaces, err := normaliseTokenNamespaces(namespaces)
-	if err != nil {
-		return "", err
+	var normalisedNamespaces []string
+	var normalisedGrants map[string]NamespaceRole
+	if !slices.Contains(normalisedScopes, string(scopeAdmin)) {
+		if len(namespaceGrants) > 0 {
+			normalisedGrants, err = normaliseNamespaceGrants(namespaceGrants)
+			if err != nil {
+				return "", err
+			}
+			for ns, role := range normalisedGrants {
+				need := scopeRead
+				if role == NamespaceRoleWrite {
+					need = scopeWrite
+				}
+				if !(userRecord{Scopes: normalisedScopes}).hasScope(need) {
+					return "", fmt.Errorf("token scopes do not allow %s in namespace %q", role, ns)
+				}
+			}
+			normalisedNamespaces = sortedGrantNamespaces(normalisedGrants)
+		} else {
+			normalisedNamespaces, err = normaliseTokenNamespaces(namespaces)
+			if err != nil {
+				return "", err
+			}
+		}
 	}
 
 	b := make([]byte, 32)
@@ -742,18 +834,25 @@ func (a *Auth) AddToken(name, label string, expires time.Time, scopes, namespace
 
 	digest := tokenDigest(token)
 	rec.Tokens = append(rec.Tokens, tokenRecord{
-		Name:       label,
-		Digest:     digest,
-		Created:    time.Now(),
-		Expires:    expires,
-		Scopes:     normalisedScopes,
-		Namespaces: normalisedNamespaces,
+		Name:            label,
+		Digest:          digest,
+		Created:         time.Now(),
+		Expires:         expires,
+		Scopes:          normalisedScopes,
+		Namespaces:      normalisedNamespaces,
+		NamespaceGrants: normalisedGrants,
 	})
 	a.users[name] = rec
 	if err := a.save(); err != nil {
 		return "", err
 	}
-	a.tokenCache[digest] = cachedToken{user: name, scopes: append([]string(nil), normalisedScopes...), namespaces: append([]string(nil), normalisedNamespaces...), expires: expires}
+	a.tokenCache[digest] = cachedToken{
+		user:            name,
+		scopes:          append([]string(nil), normalisedScopes...),
+		namespaces:      append([]string(nil), normalisedNamespaces...),
+		namespaceGrants: cloneNamespaceGrants(normalisedGrants),
+		expires:         expires,
+	}
 	return token, nil
 }
 
@@ -764,11 +863,12 @@ func (a *Auth) TokensFor(name string) []tokenRecord {
 	tokens := make([]tokenRecord, 0, len(a.users[name].Tokens))
 	for _, t := range a.users[name].Tokens {
 		tokens = append(tokens, tokenRecord{
-			Name:       t.Name,
-			Created:    t.Created,
-			Expires:    t.Expires,
-			Scopes:     append([]string(nil), t.Scopes...),
-			Namespaces: append([]string(nil), t.Namespaces...),
+			Name:            t.Name,
+			Created:         t.Created,
+			Expires:         t.Expires,
+			Scopes:          append([]string(nil), t.Scopes...),
+			Namespaces:      append([]string(nil), t.Namespaces...),
+			NamespaceGrants: cloneNamespaceGrants(t.NamespaceGrants),
 		})
 	}
 	return tokens
@@ -799,7 +899,13 @@ func (a *Auth) RemoveToken(name, label string) error {
 		}
 	}
 	for _, token := range kept {
-		a.tokenCache[token.Digest] = cachedToken{user: name, scopes: append([]string(nil), token.Scopes...), namespaces: append([]string(nil), token.Namespaces...), expires: token.Expires}
+		a.tokenCache[token.Digest] = cachedToken{
+			user:            name,
+			scopes:          append([]string(nil), token.Scopes...),
+			namespaces:      append([]string(nil), token.Namespaces...),
+			namespaceGrants: cloneNamespaceGrants(token.NamespaceGrants),
+			expires:         token.Expires,
+		}
 	}
 	return a.save()
 }
@@ -819,9 +925,11 @@ func (a *Auth) UserForBearer(token string) (tokenPrincipal, bool) {
 			return tokenPrincipal{}, false
 		}
 		return tokenPrincipal{
-			User:       cached.user,
-			Scopes:     append([]string(nil), cached.scopes...),
-			Namespaces: append([]string(nil), cached.namespaces...),
+			User:            cached.user,
+			Digest:          digest,
+			Scopes:          append([]string(nil), cached.scopes...),
+			Namespaces:      append([]string(nil), cached.namespaces...),
+			NamespaceGrants: cloneNamespaceGrants(cached.namespaceGrants),
 		}, true
 	}
 	a.mu.RUnlock()
@@ -1074,7 +1182,11 @@ func (a *Auth) EnsureOIDCUser(identity oidcIdentity, name, gitAuthor string, sco
 	if _, exists := a.users[name]; exists {
 		return "", fmt.Errorf("OIDC display username already exists")
 	}
-	a.users[name] = userRecord{OIDC: &identity, GitAuthor: gitAuthor, Scopes: append([]string(nil), scopes...)}
+	var access *NamespaceAccess
+	if !slices.Contains(scopes, string(scopeAdmin)) {
+		access = &NamespaceAccess{Mode: "selected"}
+	}
+	a.users[name] = userRecord{OIDC: &identity, GitAuthor: gitAuthor, Scopes: append([]string(nil), scopes...), NamespaceAccess: access}
 	if err := a.save(); err != nil {
 		return "", err
 	}
@@ -1151,9 +1263,18 @@ func ownSettingsPath(r *http.Request) bool {
 	return ok && (r.Method == method || method == http.MethodGet && r.Method == http.MethodHead)
 }
 
+func personalNamespacePath(path string) bool {
+	return path == "/_/settings/namespaces" ||
+		path == "/_/settings/namespaces/new" ||
+		(strings.HasPrefix(path, "/_/settings/namespaces/") && !strings.HasSuffix(path, "/export") && !strings.HasSuffix(path, "/preview")) ||
+		path == "/_/api/namespaces" ||
+		path == "/_/api/namespaces/reset" ||
+		path == "/_/api/namespaces/delete"
+}
+
 func requiredScope(r *http.Request) scope {
 	if ownSettingsPath(r) {
-		return scopeRead
+		return scopePreferences
 	}
 	if r.URL.Path == "/_/settings" || strings.HasPrefix(r.URL.Path, "/_/settings/") ||
 		strings.HasPrefix(r.URL.Path, "/_/export-preview/") ||
@@ -1298,17 +1419,26 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		authorized := r.URL.Path == "/_/mcp"
 		principal := rawPrincipal
 		if !authorized {
-			need = string(requiredScope(r))
-			if bearer {
-				principal.Scopes = effectiveTokenScopes(prefs.Scopes, rawPrincipal.Scopes)
-				authorized = principal.HasScope(requiredScope(r))
+			if ownSettingsPath(r) {
+				if bearer {
+					principal.Scopes = effectiveTokenScopes(prefs.Scopes, rawPrincipal.Scopes)
+					need = string(scopePreferences)
+					authorized = principal.HasScope(scopePreferences)
+				} else {
+					authorized = true
+				}
+			} else if !bearer && personalNamespacePath(r.URL.Path) && (prefs.hasScope(scopeAdmin) || a.UserCanCreateNamespace(user) || a.UserOwnsAnyNamespace(user)) {
+				// Exact namespace ownership or creation rules are enforced in internal/api.
+				authorized = true
 			} else {
-				authorized = prefs.hasScope(requiredScope(r))
-			}
-			// A session may always change its own account; a token needs
-			// preferences as well.
-			if authorized && bearer && ownSettingsPath(r) && !principal.HasScope(scopePreferences) {
-				need, authorized = string(scopePreferences), false
+				reqScope := requiredScope(r)
+				need = string(reqScope)
+				if bearer {
+					principal.Scopes = effectiveTokenScopes(prefs.Scopes, rawPrincipal.Scopes)
+					authorized = principal.HasScope(reqScope)
+				} else {
+					authorized = prefs.hasScope(reqScope)
+				}
 			}
 		}
 		if !authorized {

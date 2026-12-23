@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"hmd/internal/api"
+	"hmd/internal/auth"
 	"hmd/internal/presentation"
 	"hmd/internal/wiki"
 )
@@ -15,22 +16,25 @@ import (
 // submitted settings and the base hash for a checked write; an empty BaseHash
 // creates the namespace.
 type namespaceSaveInput struct {
-	Export      wiki.ExportConfig `json:"export"`
-	Name        string            `json:"name"`
-	Template    string            `json:"template"`
-	BaseHash    string            `json:"base_hash"`
-	Title       string            `json:"title"`
-	Description string            `json:"description"`
-	Image       string            `json:"image"`
-	Index       string            `json:"index"`
-	Tree        []string          `json:"tree"`
-	Public      bool              `json:"public"`
-	Skin        string            `json:"skin"`
-	Palette     string            `json:"palette"`
-	NewEnabled  bool              `json:"new_enabled"`
-	SlugPreset  string            `json:"slug_preset"`
-	SlugCustom  string            `json:"slug_custom"`
-	Widgets     []string          `json:"widgets"`
+	Export       wiki.ExportConfig `json:"export"`
+	Name         string            `json:"name"`
+	Template     string            `json:"template"`
+	BaseHash     string            `json:"base_hash"`
+	Title        string            `json:"title"`
+	Description  string            `json:"description"`
+	Image        string            `json:"image"`
+	Index        string            `json:"index"`
+	Tree         []string          `json:"tree"`
+	Public       bool              `json:"public"`
+	Skin         string            `json:"skin"`
+	Palette      string            `json:"palette"`
+	NewEnabled   bool              `json:"new_enabled"`
+	SlugPreset   string            `json:"slug_preset"`
+	SlugCustom   string            `json:"slug_custom"`
+	Widgets      []string          `json:"widgets"`
+	Visibility   string            `json:"visibility"`
+	AllUsersRole string            `json:"all_users_role"`
+	UserGrants   map[string]string `json:"user_grants"`
 }
 
 // namespaceNameInput names one namespace for a reset or delete.
@@ -126,6 +130,44 @@ func (h *Handlers) saveNamespace(w http.ResponseWriter, r *http.Request) {
 		cfg.New = &wiki.NewPageConfig{Template: template, Slug: slug}
 	}
 
+	var policy *auth.NamespacePolicy
+	switch strings.TrimSpace(in.Visibility) {
+	case "":
+		// Preserve existing policy when saving a section that does not edit visibility.
+	case "specific":
+		cfg.Public = false
+		policy = &auth.NamespacePolicy{Access: auth.NamespaceAccessSpecific}
+	case "all_users":
+		cfg.Public = false
+		role := auth.NamespaceRole(strings.TrimSpace(in.AllUsersRole))
+		if role == "" {
+			role = auth.NamespaceRoleRead
+		}
+		if !role.Valid() {
+			writeAPIError(w, api.InvalidInput("invalid all-users namespace role", nil))
+			return
+		}
+		policy = &auth.NamespacePolicy{Access: auth.NamespaceAccessAllUsers, Role: role}
+	case "public":
+		cfg.Public = true
+		policy = &auth.NamespacePolicy{Access: auth.NamespaceAccessSpecific}
+	default:
+		writeAPIError(w, api.InvalidInput("invalid namespace visibility", nil))
+		return
+	}
+	var userGrants map[string]auth.NamespaceRole
+	if in.UserGrants != nil {
+		userGrants = make(map[string]auth.NamespaceRole, len(in.UserGrants))
+		for user, rawRole := range in.UserGrants {
+			role := auth.NamespaceRole(strings.TrimSpace(rawRole))
+			if role != "" && !role.Valid() {
+				writeAPIError(w, api.InvalidInput("invalid user namespace role", nil))
+				return
+			}
+			userGrants[user] = role
+		}
+	}
+
 	// Whether this save brings the namespace into being decides if it gets a
 	// template page seeded; seeding never overwrites an existing template.
 	creating := !h.api.Namespaces()[name].Configured
@@ -144,6 +186,8 @@ func (h *Handlers) saveNamespace(w http.ResponseWriter, r *http.Request) {
 		BaseHash:     in.BaseHash,
 		SeedTemplate: creating || cfg.New != nil,
 		TemplateName: templateName,
+		Policy:       policy,
+		UserGrants:   userGrants,
 	})
 	if err != nil {
 		if api.CategoryOf(err) == api.CategoryConflict {

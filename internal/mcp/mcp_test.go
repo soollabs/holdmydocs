@@ -1312,6 +1312,9 @@ func TestMCPHealth(t *testing.T) {
 	server, token := newMCPTestApp(t, true)
 	session := connectMCP(t, server, token)
 
+	if res := callTool(t, session, "save_namespace", map[string]any{"name": "blog"}); res.IsError {
+		t.Fatalf("save_namespace blog: %s", toolText(t, res))
+	}
 	res := callTool(t, session, "save_page", map[string]any{
 		"slug": "blog/agent-note", "title": "Agent note", "body": "see [[nowhere]]",
 	})
@@ -1584,6 +1587,9 @@ func TestMCPScopes(t *testing.T) {
 func TestMCPSearchAndListFilters(t *testing.T) {
 	server, token := newMCPTestApp(t, true)
 	session := connectMCP(t, server, token)
+	if res := callTool(t, session, "save_namespace", map[string]any{"name": "blog"}); res.IsError {
+		t.Fatalf("save_namespace blog: %s", toolText(t, res))
+	}
 	for _, slug := range []string{"notes/alpha", "notes/beta", "notes/gamma", "blog/delta"} {
 		res := callTool(t, session, "save_page", map[string]any{"slug": slug, "body": "shared marker text"})
 		if res.IsError {

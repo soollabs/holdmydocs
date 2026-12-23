@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"hmd/internal/auth"
 	"hmd/internal/wiki"
 )
 
@@ -23,8 +24,44 @@ func (app *App) landingPath() string {
 	return "/_/settings/namespaces"
 }
 
+func (app *App) landingPathForUser(username string) string {
+	target := app.landingPath()
+	if username == "" {
+		return target
+	}
+	reg := app.Namespaces()
+	canReadNS := func(ns string) bool {
+		return app.Auth.UserCanAccessNamespace(username, ns, auth.ScopeRead, reg[ns].Public)
+	}
+	landing := app.wikiConfig().Landing
+	canReadTarget := false
+	if landing != "" {
+		if ns, ok := strings.CutSuffix(landing, "/"); ok {
+			canReadTarget = canReadNS(ns)
+		} else if ns, _ := wiki.NamespaceFor(landing); ns != "" {
+			canReadTarget = canReadNS(ns)
+		}
+	} else if names := reg.Names(); len(names) > 0 {
+		canReadTarget = canReadNS(names[0])
+	} else {
+		canReadTarget = app.Auth.Prefs(username).HasScope(auth.ScopeAdmin) || app.Auth.UserCanCreateNamespace(username)
+	}
+	if canReadTarget {
+		return target
+	}
+	for _, ns := range reg.Names() {
+		if canReadNS(ns) {
+			return wiki.NamespaceURL(ns)
+		}
+	}
+	if app.Auth.UserCanCreateNamespace(username) || app.Auth.UserOwnsAnyNamespace(username) {
+		return "/_/settings/namespaces"
+	}
+	return "/_/settings"
+}
+
 func (app *App) handleRoot(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, app.landingPath(), http.StatusSeeOther)
+	http.Redirect(w, r, app.landingPathForUser(app.currentUser(r)), http.StatusSeeOther)
 }
 
 func (app *App) Routes() http.Handler {

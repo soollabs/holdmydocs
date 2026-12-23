@@ -5,6 +5,7 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"hmd/internal/api"
 	"hmd/internal/wiki"
 )
 
@@ -72,7 +73,7 @@ func (s *Server) registerAttachments(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpAttachmentUploadOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeWrite); err != nil {
 			return nil, mcpAttachmentUploadOut{}, err
 		}
 		grant, err := s.api.IssueUploadCapability(ctx, slug, in.Filename)
@@ -92,7 +93,7 @@ func (s *Server) registerAttachments(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpAttachmentReadOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeRead); err != nil {
 			return nil, mcpAttachmentReadOut{}, err
 		}
 		text, err := s.api.ReadAttachment(ctx, slug, in.Filename)

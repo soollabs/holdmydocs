@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"hmd/internal/auth"
 	"hmd/internal/config"
 	"hmd/internal/testhttp"
 )
@@ -261,6 +262,11 @@ func TestBannerAudiences(t *testing.T) {
 	for _, user := range users {
 		t.Run(user.name, func(t *testing.T) {
 			client := signIn(t, app, server.URL, user.name, user.scopes...)
+			if !user.admin {
+				if err := app.Auth.GrantUserNamespace(user.name, testNS, auth.NamespaceRoleRead); err != nil {
+					t.Fatal(err)
+				}
+			}
 			draft := url.Values{"user": {user.name}, "base": {appearanceBase(app.Auth.Prefs(user.name))}, "skin": {"newsprint"}, "palette": {"nord"}}.Encode()
 			status, body := fetch(t, client, http.MethodGet, server.URL+"/"+testHome, &http.Cookie{Name: appearanceCookie, Value: draft})
 			if status != http.StatusOK {

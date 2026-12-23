@@ -146,14 +146,38 @@ func (h *Handlers) deleteOrphanedAttachments(ctx context.Context, in deleteOrpha
 
 // createUserInput is the JSON body of the admin "create user" form.
 type createUserInput struct {
-	Name     string   `json:"name"`
-	Password string   `json:"password"`
-	Scopes   []string `json:"scopes"`
+	Name                string            `json:"name"`
+	Password            string            `json:"password"`
+	Scopes              []string          `json:"scopes"`
+	CanCreateNamespaces bool              `json:"can_create_namespaces"`
+	NamespaceGrants     map[string]string `json:"namespace_grants"`
 }
 
-// createUser adds a user with the given scopes.
+func parseNamespaceRoleMap(raw map[string]string) (map[string]auth.NamespaceRole, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	out := make(map[string]auth.NamespaceRole, len(raw))
+	for ns, val := range raw {
+		role := auth.NamespaceRole(val)
+		if role == "" {
+			continue
+		}
+		if !role.Valid() {
+			return nil, api.InvalidInput("invalid namespace role", nil)
+		}
+		out[ns] = role
+	}
+	return out, nil
+}
+
+// createUser adds a user with the given scopes and optional namespace policy.
 func (h *Handlers) createUser(ctx context.Context, in createUserInput) (okResult, error) {
-	if err := h.api.CreateUser(ctx, in.Name, in.Password, in.Scopes); err != nil {
+	grants, err := parseNamespaceRoleMap(in.NamespaceGrants)
+	if err != nil {
+		return okResult{}, err
+	}
+	if err := h.api.CreateUserWithPolicy(ctx, in.Name, in.Password, in.Scopes, in.CanCreateNamespaces, grants); err != nil {
 		return okResult{}, err
 	}
 	return okResult{OK: true}, nil
@@ -161,13 +185,19 @@ func (h *Handlers) createUser(ctx context.Context, in createUserInput) (okResult
 
 // setUserScopesInput is the JSON body of the admin scope-update form.
 type setUserScopesInput struct {
-	Name   string   `json:"name"`
-	Scopes []string `json:"scopes"`
+	Name                string            `json:"name"`
+	Scopes              []string          `json:"scopes"`
+	CanCreateNamespaces *bool             `json:"can_create_namespaces"`
+	NamespaceGrants     map[string]string `json:"namespace_grants"`
 }
 
-// setUserScopes replaces a user's scopes.
+// setUserScopes replaces a user's scopes and optional namespace policy.
 func (h *Handlers) setUserScopes(ctx context.Context, in setUserScopesInput) (okResult, error) {
-	if err := h.api.SetUserScopes(ctx, in.Name, in.Scopes); err != nil {
+	grants, err := parseNamespaceRoleMap(in.NamespaceGrants)
+	if err != nil {
+		return okResult{}, err
+	}
+	if err := h.api.SetUserPolicy(ctx, in.Name, in.Scopes, in.CanCreateNamespaces, grants); err != nil {
 		return okResult{}, err
 	}
 	return okResult{OK: true}, nil
@@ -176,10 +206,11 @@ func (h *Handlers) setUserScopes(ctx context.Context, in setUserScopesInput) (ok
 // createTokenInput is the JSON body of the personal access token form. Expiry
 // is the form's choice key; the adapter maps it to an absolute time.
 type createTokenInput struct {
-	Label      string   `json:"label"`
-	Expiry     string   `json:"expiry"`
-	Scopes     []string `json:"scopes"`
-	Namespaces []string `json:"namespaces"`
+	Label           string            `json:"label"`
+	Expiry          string            `json:"expiry"`
+	Scopes          []string          `json:"scopes"`
+	Namespaces      []string          `json:"namespaces"`
+	NamespaceGrants map[string]string `json:"namespace_grants"`
 }
 
 // tokenCreated is the JSON result of a minted token, shown exactly once.
@@ -197,7 +228,11 @@ func (h *Handlers) createToken(ctx context.Context, in createTokenInput) (tokenC
 	if ttl > 0 {
 		expires = time.Now().Add(ttl)
 	}
-	token, err := h.api.CreateToken(ctx, in.Label, expires, in.Scopes, in.Namespaces)
+	grants, err := parseNamespaceRoleMap(in.NamespaceGrants)
+	if err != nil {
+		return tokenCreated{}, err
+	}
+	token, err := h.api.CreateTokenWithGrants(ctx, in.Label, expires, in.Scopes, in.Namespaces, grants)
 	if err != nil {
 		return tokenCreated{}, err
 	}

@@ -125,7 +125,7 @@ func (s *Server) registerNamespaces(server *sdk.Server) {
 		if err := wiki.CheckNamespaceName(in.Name); err != nil {
 			return nil, mcpNamespaceOut{}, fmt.Errorf("invalid namespace %q: %w", in.Name, err)
 		}
-		if err := s.requireNamespace(ctx, in.Name); err != nil {
+		if err := s.requireNamespace(ctx, in.Name, api.ScopeWrite); err != nil {
 			return nil, mcpNamespaceOut{}, err
 		}
 		var cfg wiki.NamespaceConfig

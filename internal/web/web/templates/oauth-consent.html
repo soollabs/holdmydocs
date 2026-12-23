@@ -44,8 +44,8 @@
 				<span><strong>{{t "oauth_consent.namespaces_selected"}}</strong><small>{{t "oauth_consent.namespaces_selected_help"}}</small></span>
 			</label>{{template "ui-choice-end" $choiceSlot3}}
 			<div class="oauth-namespaces" id="oauth-namespace-list">
-				{{range .OAuthPrompt.NamespaceNames}}
-				{{$choiceSlot2 := component "choice" "id" "oauth-consent-choice-2" "type" "checkbox"}}{{template "ui-choice-slot-start" $choiceSlot2}}<label class="oauth-namespace"><input type="checkbox" name="namespace" value="{{.}}"><span>{{.}}</span></label>{{template "ui-choice-end" $choiceSlot2}}
+				{{range .OAuthPrompt.NamespaceOptions}}
+				<div class="oauth-namespace-row">{{$choiceSlot2 := component "choice" "id" (printf "oauth-consent-ns-%s" .Name) "type" "checkbox"}}{{template "ui-choice-slot-start" $choiceSlot2}}<label class="oauth-namespace"><input type="checkbox" name="namespace" value="{{.Name}}"><span>{{.Name}}</span></label>{{template "ui-choice-end" $choiceSlot2}}{{if .CanWrite}}<select class="ns-role-select is-inactive" name="namespace_role:{{.Name}}" data-namespace-role="{{.Name}}" aria-label="{{t "oauth_consent.namespace_role_aria" "Namespace" .Name}}" disabled><option value="write">{{t "settings.tokens.role_write"}}</option><option value="read">{{t "settings.tokens.role_read"}}</option></select>{{end}}</div>
 				{{else}}
 				<p class="oauth-help">{{t "oauth_consent.no_namespaces"}}</p>
 				{{end}}

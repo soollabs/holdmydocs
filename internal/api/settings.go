@@ -370,6 +370,12 @@ var TokenTTLs = map[string]time.Duration{
 
 // CreateUser adds a user with the given scopes.
 func (a *API) CreateUser(ctx context.Context, name, password string, scopes []string) error {
+	return a.CreateUserWithPolicy(ctx, name, password, scopes, false, nil)
+}
+
+// CreateUserWithPolicy adds a user with its scopes, personal-namespace flag,
+// and initial per-namespace grants.
+func (a *API) CreateUserWithPolicy(ctx context.Context, name, password string, scopes []string, canCreateNS bool, grants map[string]auth.NamespaceRole) error {
 	if err := a.RequireScope(ctx, ScopeAdmin); err != nil {
 		return err
 	}
@@ -379,7 +385,7 @@ func (a *API) CreateUser(ctx context.Context, name, password string, scopes []st
 	if a.auth.UserExists(name) {
 		return InvalidInput(fmt.Sprintf("user %q already exists", name), nil)
 	}
-	if err := a.auth.AddUserWithScopes(name, password, scopes); err != nil {
+	if err := a.auth.AddUserWithPolicy(name, password, scopes, canCreateNS, grants); err != nil {
 		return InvalidInput(err.Error(), err)
 	}
 	slog.Info("user created", "user", name)
@@ -388,6 +394,12 @@ func (a *API) CreateUser(ctx context.Context, name, password string, scopes []st
 
 // SetUserScopes replaces a user's scopes, keeping the caller's own admin access.
 func (a *API) SetUserScopes(ctx context.Context, name string, scopes []string) error {
+	return a.SetUserPolicy(ctx, name, scopes, nil, nil)
+}
+
+// SetUserPolicy replaces a user's scopes and, when supplied, their
+// personal-namespace permission and per-namespace grants.
+func (a *API) SetUserPolicy(ctx context.Context, name string, scopes []string, canCreateNS *bool, grants map[string]auth.NamespaceRole) error {
 	if err := a.RequireScope(ctx, ScopeAdmin); err != nil {
 		return err
 	}
@@ -403,16 +415,24 @@ func (a *API) SetUserScopes(ctx context.Context, name string, scopes []string) e
 			return InvalidInput("cannot remove your own admin access", nil)
 		}
 	}
-	if err := a.auth.SetScopes(name, scopes); err != nil {
+	if err := a.auth.SetUserPolicy(name, scopes, canCreateNS, grants); err != nil {
 		return InvalidInput(err.Error(), err)
 	}
-	slog.Info("user scopes updated", "user", name)
+	slog.Info("user policy updated", "user", name)
 	return nil
 }
 
 // CreateToken mints a personal access token for the caller. The adapter maps
 // form TTL choices to an absolute expiry before calling.
 func (a *API) CreateToken(ctx context.Context, label string, expires time.Time, scopes, namespaces []string) (string, error) {
+	return a.CreateTokenWithGrants(ctx, label, expires, scopes, namespaces, nil)
+}
+
+// CreateTokenWithGrants mints a personal access token with optional
+// per-namespace read/write roles. A caller cannot widen its own scopes or
+// namespace access, and namespace access is checked before existence so a
+// restricted principal cannot probe unknown namespaces.
+func (a *API) CreateTokenWithGrants(ctx context.Context, label string, expires time.Time, scopes, namespaces []string, namespaceGrants map[string]auth.NamespaceRole) (string, error) {
 	if err := a.RequireOwnSettings(ctx); err != nil {
 		return "", err
 	}
@@ -423,40 +443,77 @@ func (a *API) CreateToken(ctx context.Context, label string, expires time.Time, 
 	if len(scopes) == 0 {
 		return "", InvalidInput("token needs at least one scope", nil)
 	}
-	known := make(map[string]struct{})
-	for _, summary := range a.namespaceSummaries() {
-		known[summary.Name] = struct{}{}
-	}
-	cleaned := make([]string, 0, len(namespaces))
-	for _, raw := range namespaces {
-		namespace := strings.TrimSpace(raw)
-		if namespace == "" {
-			return "", InvalidInput("invalid namespace", nil)
-		}
-		if _, ok := known[namespace]; !ok {
-			return "", InvalidInput(fmt.Sprintf("unknown namespace %q", namespace), nil)
-		}
-		cleaned = append(cleaned, namespace)
-	}
-	if len(cleaned) == 0 {
-		cleaned = nil
-	}
-	// AddToken refuses scopes the user lacks. A token must not mint a broader
-	// one either: a read token or one limited to some namespaces could
-	// otherwise turn into a token with the user's full access.
-	if caller, ok := auth.TokenPrincipalFromContext(ctx); ok {
+	caller, isToken := auth.TokenPrincipalFromContext(ctx)
+	if isToken {
 		for _, raw := range scopes {
 			// Unknown names are left for AddToken to reject as invalid input.
 			if scope := Scope(strings.TrimSpace(raw)); slices.Contains(auth.AllScopes, scope) && !caller.HasScope(scope) {
 				return "", Forbidden("a token cannot create a token with more scopes than its own")
 			}
 		}
-		if caller.Restricted() && (cleaned == nil || slices.ContainsFunc(cleaned, func(namespace string) bool { return !caller.AllowsNamespace(namespace) })) {
-			return "", Forbidden("a token cannot create a token for namespaces outside its own")
+	}
+	known := make(map[string]struct{})
+	for _, summary := range a.namespaceSummaries() {
+		known[summary.Name] = struct{}{}
+	}
+
+	var cleaned []string
+	var cleanedGrants map[string]auth.NamespaceRole
+	wantAdmin := slices.ContainsFunc(scopes, func(raw string) bool { return strings.TrimSpace(raw) == string(ScopeAdmin) })
+	if !wantAdmin && len(namespaceGrants) > 0 {
+		cleanedGrants = make(map[string]auth.NamespaceRole, len(namespaceGrants))
+		for rawNS, role := range namespaceGrants {
+			ns := strings.TrimSpace(rawNS)
+			if ns == "" {
+				return "", InvalidInput("invalid namespace", nil)
+			}
+			if !auth.ValidNamespaceRole(role) {
+				return "", InvalidInput(fmt.Sprintf("invalid namespace role %q", role), nil)
+			}
+			need := ScopeRead
+			if role == auth.NamespaceRoleWrite {
+				need = ScopeWrite
+			}
+			// Check caller access before existence to avoid a namespace oracle.
+			if isToken && caller.Restricted() && !caller.AllowsNamespaceFor(ns, need) {
+				return "", Forbidden("a token cannot create a token for namespaces outside its own")
+			}
+			if !a.canAccessNamespace(ctx, ns, need, false) {
+				return "", Forbidden("cannot grant access to a namespace outside your own permissions")
+			}
+			if _, ok := known[ns]; !ok {
+				return "", InvalidInput(fmt.Sprintf("unknown namespace %q", ns), nil)
+			}
+			cleanedGrants[ns] = role
+		}
+	} else if !wantAdmin {
+		cleaned = make([]string, 0, len(namespaces))
+		for _, raw := range namespaces {
+			namespace := strings.TrimSpace(raw)
+			if namespace == "" {
+				return "", InvalidInput("invalid namespace", nil)
+			}
+			// Check caller access before existence to avoid a namespace oracle.
+			if isToken && caller.Restricted() && !caller.AllowsNamespace(namespace) {
+				return "", Forbidden("a token cannot create a token for namespaces outside its own")
+			}
+			if !a.CanReadNamespace(ctx, namespace) && !a.CanWriteNamespace(ctx, namespace) {
+				return "", Forbidden("cannot grant access to a namespace outside your own permissions")
+			}
+			if _, ok := known[namespace]; !ok {
+				return "", InvalidInput(fmt.Sprintf("unknown namespace %q", namespace), nil)
+			}
+			cleaned = append(cleaned, namespace)
+		}
+		if len(cleaned) == 0 {
+			cleaned = nil
 		}
 	}
+	if isToken && caller.Restricted() && cleaned == nil && len(cleanedGrants) == 0 {
+		return "", Forbidden("a token cannot create a token for namespaces outside its own")
+	}
 	username, _ := Username(ctx)
-	token, err := a.auth.AddToken(username, label, expires, scopes, cleaned)
+	token, err := a.auth.AddTokenWithGrants(username, label, expires, scopes, cleaned, cleanedGrants)
 	if err != nil {
 		return "", InvalidInput(err.Error(), err)
 	}

@@ -266,6 +266,9 @@ func Run() {
 	if err != nil {
 		log.Fatalf("open auth failed: %v", err)
 	}
+	if err := authn.MigrateNamespaceAccess(namespaces.Names()); err != nil {
+		log.Fatalf("migrating namespace access failed: %v", err)
+	}
 	finishStage()
 	if !authn.HasUsers() && cfg.OIDC.Issuer == "" && !cfg.ReadOnly {
 		log.Fatalf("no users.json: set %s and %s or configure OIDC admission", config.EnvName("server.admin.user"), config.EnvName("server.admin.password"))

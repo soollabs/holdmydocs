@@ -42,19 +42,35 @@
 
 		{{range .Settings.Users}}
 		{{$u := .}}
+		{{$isAdmin := index $u.Has "admin"}}
 		<form method="POST" action="/_/api/settings/users/scopes" class="settings-row user-row">{{template "csrf" $}}{{template "json-required" $}}
 			<input type="hidden" name="name" value="{{$u.Name}}">
-			<span class="settings-row-label">{{$u.Name}}{{if eq $u.Name $.Settings.CurrentUser}} {{t "admin.users.you"}}{{end}} <small>{{if $u.SSO}}{{t "admin.users.sso"}}{{else}}{{t "admin.users.password"}}{{end}}</small></span>
+			<span class="settings-row-label user-identity"><span class="user-name">{{$u.Name}}{{if eq $u.Name $.Settings.CurrentUser}} <span class="user-self">{{t "admin.users.you"}}</span>{{end}}</span><small class="user-auth-kind">{{if $u.SSO}}{{t "admin.users.sso"}}{{else}}{{t "admin.users.password"}}{{end}}</small></span>
 			<span class="scope-checks">
 				{{range $.Settings.AllScopes}}
 				{{$choiceSlot2 := component "choice" "id" "admin-choice-2" "type" "checkbox"}}{{template "ui-choice-slot-start" $choiceSlot2}}<label class="scope-check"><input type="checkbox" name="scopes" value="{{.}}" {{if index $u.Has .}}checked{{end}}> {{.}}</label>{{template "ui-choice-end" $choiceSlot2}}
 				{{end}}
 			</span>
 			<span class="user-actions">
-				{{template "ui-button" (button (t "common.save") "secondary" "type" "submit" "size" "compact")}}
 				{{if and $u.Password (not $u.SSO)}}{{template "ui-button" (button (t "admin.users.reset_password") "secondary" "type" "button" "size" "compact" "name" "reset-user" "value" $u.Name "aria-haspopup" "dialog")}}{{end}}
 				{{if ne $u.Name $.Settings.CurrentUser}}{{$confirm := t "admin.users.delete_confirm" "Name" $u.Name}}{{if $u.SSO}}{{$confirm = t "admin.users.delete_sso_confirm" "Name" $u.Name}}{{end}}{{template "ui-button" (button (t "common.delete") "danger" "type" "submit" "size" "compact" "formaction" "/_/api/settings/users/delete" "confirm" $confirm)}}{{end}}
+				{{template "ui-button" (button (t "common.save") "secondary" "type" "submit" "size" "compact")}}
 			</span>
+			<div class="user-ns-access">
+				{{$nsDisc := component "disclosure" "label" (t "admin.users.namespace_access")}}{{template "ui-disclosure-start" $nsDisc}}
+				<p class="settings-note js-user-admin-note"{{if not $isAdmin}} hidden{{end}}>{{t "admin.users.namespace_access_admin_note"}}</p>
+				<div class="user-ns-fields js-user-ns-fields"{{if $isAdmin}} hidden{{end}}>
+					{{$createNSChoice := component "choice" "id" (printf "user-%s-create-ns" $u.Name) "type" "checkbox"}}{{template "ui-choice-slot-start" $createNSChoice}}<label class="scope-check"><input type="checkbox" name="can_create_namespaces" {{if $u.CanCreateNamespaces}}checked{{end}}> {{t "admin.users.can_create_namespaces"}}</label>{{template "ui-choice-end" $createNSChoice}}
+					{{if $.Settings.AllNamespaces}}
+					<div class="ns-picker-list">
+						{{range $.Settings.AllNamespaces}}{{$cur := printf "%s" (index $u.NamespaceGrants .)}}
+						<div class="ns-picker-row"><span class="ns-picker-name">{{.}}/</span><select class="ns-role-select" data-user-ns="{{.}}" aria-label="{{t "admin.users.namespace_role_aria" "Namespace" .}}"><option value=""{{if eq $cur ""}} selected{{end}}>{{t "admin.users.role_none"}}</option><option value="read"{{if eq $cur "read"}} selected{{end}}>{{t "admin.users.role_read"}}</option><option value="write"{{if eq $cur "write"}} selected{{end}}>{{t "admin.users.role_write"}}</option></select></div>
+						{{end}}
+					</div>
+					{{end}}
+				</div>
+				{{template "ui-disclosure-end" $nsDisc}}
+			</div>
 		</form>
 		{{end}}
 
@@ -74,6 +90,24 @@
 				</span>
 			{{template "ui-field-end" $fieldSlot37}}</div>
 			<p class="settings-note">{{t "admin.users.scopes_note"}}</p>
+			<div class="settings-row settings-row--top">{{$newCreateNSField := component "field" "id" "new-user-create-ns" "layout" "bare"}}{{template "ui-field-slot-start" $newCreateNSField}}
+				<span class="settings-row-label">{{t "admin.users.namespace_access"}}</span>
+				<div class="user-ns-column">
+					<p class="settings-note js-user-admin-note" hidden>{{t "admin.users.namespace_access_admin_note"}}</p>
+					<div class="user-ns-fields js-user-ns-fields">
+						{{$newCreateNSChoice := component "choice" "id" "new-user-create-ns-choice" "type" "checkbox"}}{{template "ui-choice-slot-start" $newCreateNSChoice}}<label class="scope-check"><input type="checkbox" name="can_create_namespaces"> {{t "admin.users.can_create_namespaces"}}</label>{{template "ui-choice-end" $newCreateNSChoice}}
+						{{if .Settings.AllNamespaces}}
+						{{$newNsDisc := component "disclosure" "label" (t "admin.users.grant_existing_namespaces")}}{{template "ui-disclosure-start" $newNsDisc}}
+						<div class="ns-picker-list">
+							{{range .Settings.AllNamespaces}}
+							<div class="ns-picker-row"><span class="ns-picker-name">{{.}}/</span><select class="ns-role-select" data-user-ns="{{.}}" aria-label="{{t "admin.users.namespace_role_aria" "Namespace" .}}"><option value="" selected>{{t "admin.users.role_none"}}</option><option value="read">{{t "admin.users.role_read"}}</option><option value="write">{{t "admin.users.role_write"}}</option></select></div>
+							{{end}}
+						</div>
+						{{template "ui-disclosure-end" $newNsDisc}}
+						{{end}}
+					</div>
+				</div>
+			{{template "ui-field-end" $newCreateNSField}}</div>
 			<div class="settings-actions">
 				{{template "ui-button" (button (t "admin.users.create") "primary" "type" "submit")}}
 			</div>
@@ -177,6 +211,19 @@
 			}
 		});
 	}
+	document.querySelectorAll('form[action="/_/api/settings/users"], form[action="/_/api/settings/users/scopes"]').forEach(function (form) {
+		var adminBox = form.querySelector('input[name="scopes"][value="admin"]');
+		var note = form.querySelector('.js-user-admin-note');
+		var fields = form.querySelector('.js-user-ns-fields');
+		if (!adminBox || !note || !fields) return;
+		function syncAdmin() {
+			var isAdmin = adminBox.checked;
+			note.hidden = !isAdmin;
+			fields.hidden = isAdmin;
+		}
+		adminBox.addEventListener('change', syncAdmin);
+		syncAdmin();
+	});
 })();
 </script>
 {{end}}

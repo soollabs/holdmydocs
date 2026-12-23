@@ -357,6 +357,46 @@ test('token create sends scopes and namespaces as string arrays', async () => {
   assert.deepEqual(f.calls[0].payload, { label: 'laptop', expiry: '30d', scopes: ['read'], namespaces: ['notes'] });
 });
 
+test('token create includes per-namespace grants when write scope and role selects are present', async () => {
+  const f = fixture('token', [{ status: 200, body: { token: 'abc' } }]);
+  const writeScope = new Element('write');
+  writeScope.type = 'checkbox';
+  writeScope.checked = true;
+  f.form.selectors.set('[name="scopes"]', [f.fields.scopes, writeScope]);
+  const workNS = new Element('work');
+  workNS.type = 'checkbox';
+  workNS.checked = true;
+  f.form.selectors.set('[name="namespaces"]', [f.fields.namespaces, workNS]);
+  const notesRole = new Element('read');
+  notesRole.dataset.tokenNsRole = 'notes';
+  const workRole = new Element('write');
+  workRole.dataset.tokenNsRole = 'work';
+  f.form.selectors.set('select[data-token-ns-role]', [notesRole, workRole]);
+  f.form.emit('submit');
+  await settle();
+  assert.deepEqual(f.calls[0].payload.namespace_grants, { notes: 'read', work: 'write' });
+});
+
+test('namespace save includes visibility and user grants when access panel is visible', async () => {
+  const f = fixture('namespace', [{ status: 200, body: { ok: true } }]);
+  const accessPanel = new Element();
+  accessPanel.hidden = false;
+  const visRadio = new Element('all_users');
+  visRadio.checked = true;
+  accessPanel.selectors.set('input[name="visibility"]:checked', [visRadio]);
+  const aliceSelect = new Element('write');
+  aliceSelect.dataset.nsUser = 'alice';
+  accessPanel.selectors.set('select[data-ns-user]', [aliceSelect]);
+  f.form.selectors.set('#namespace-access-panel', [accessPanel]);
+  const roleInput = new Element('read');
+  f.form.selectors.set('[name="all_users_role"]', [roleInput]);
+  f.form.emit('submit');
+  await settle();
+  assert.equal(f.calls[0].payload.visibility, 'all_users');
+  assert.equal(f.calls[0].payload.all_users_role, 'read');
+  assert.deepEqual(f.calls[0].payload.user_grants, { alice: 'write' });
+});
+
 test('revert posts the revision hash to the revert endpoint', async () => {
   const f = fixture('revert', [{ status: 200, body: { slug: 'notes/page' } }]);
   f.form.emit('submit');

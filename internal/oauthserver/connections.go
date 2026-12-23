@@ -3,21 +3,25 @@ package oauthserver
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	"hmd/internal/auth"
 )
 
 type Connection struct {
-	GrantID       string
-	ClientName    string
-	Scopes        []string
-	NamespaceMode string
-	Namespaces    []string
-	CreatedAt     time.Time
-	ExpiresAt     time.Time
-	Revoked       bool
-	Expired       bool
+	GrantID         string
+	ClientName      string
+	Scopes          []string
+	NamespaceMode   string
+	Namespaces      []string
+	NamespaceGrants map[string]auth.NamespaceRole
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	Revoked         bool
+	Expired         bool
 }
 
 // Connections returns grants owned by user, never exposing other users' grants.
@@ -39,10 +43,11 @@ func (s *Service) Connections(user string) ([]Connection, error) {
 		client := state.Clients[grant.ClientID]
 		result = append(result, Connection{
 			GrantID: grant.ID, ClientName: client.Name,
-			Scopes:        append([]string(nil), grant.Scopes...),
-			NamespaceMode: grant.NamespaceMode,
-			Namespaces:    append([]string(nil), grant.Namespaces...),
-			CreatedAt:     grant.CreatedAt, ExpiresAt: grant.ExpiresAt,
+			Scopes:          append([]string(nil), grant.Scopes...),
+			NamespaceMode:   grant.NamespaceMode,
+			Namespaces:      append([]string(nil), grant.Namespaces...),
+			NamespaceGrants: maps.Clone(grant.NamespaceGrants),
+			CreatedAt:       grant.CreatedAt, ExpiresAt: grant.ExpiresAt,
 			Revoked: !grant.RevokedAt.IsZero() || client.Disabled || revokedFamilies[grant.ID],
 			Expired: !grant.ExpiresAt.IsZero() && time.Now().After(grant.ExpiresAt),
 		})
@@ -159,12 +164,18 @@ func (s *Service) AuthorizeUpload(_ context.Context, grantID, familyID, user, sl
 	if !scopeSubset([]string{"write"}, effective) {
 		return false
 	}
+	namespace, _, ok := strings.Cut(slug, "/")
+	if !ok || !s.auth.UserCanAccessNamespace(user, namespace, auth.ScopeWrite, false) {
+		return false
+	}
 	if grant.NamespaceMode == "all" || slices.Contains(grant.Scopes, adminScope) {
 		return true
 	}
 	if grant.NamespaceMode != "selected" {
 		return false
 	}
-	namespace, _, ok := strings.Cut(slug, "/")
-	return ok && slices.Contains(grant.Namespaces, namespace)
+	if len(grant.NamespaceGrants) > 0 {
+		return grant.NamespaceGrants[namespace] == auth.NamespaceRoleWrite
+	}
+	return slices.Contains(grant.Namespaces, namespace)
 }

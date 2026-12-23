@@ -16,12 +16,12 @@ import (
 // tags and a relative edit age.
 func (h *Handlers) previewPage(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if !api.AllowSlug(r.Context(), slug) {
-		writeNamespaceDenied(w)
-		return
-	}
 	if !wiki.ValidPageSlug(slug) {
 		http.NotFound(w, r)
+		return
+	}
+	if !h.api.CanReadSlug(r.Context(), slug) {
+		writeNamespaceDenied(w)
 		return
 	}
 
@@ -80,7 +80,9 @@ func (h *Handlers) previewMarkdown(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ns, _ := wiki.NamespaceFor(r.URL.Query().Get("slug"))
-	rendered, err := h.renderer.Render(body, ns)
+	rendered, err := h.renderer.RenderFiltered(body, ns, func(slug string) bool {
+		return h.api.CanReadSlug(r.Context(), slug)
+	})
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

@@ -18,7 +18,11 @@ import (
 // uploadAttachment streams a multipart upload to the page named in the route.
 func (h *Handlers) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if !api.AllowSlug(r.Context(), slug) {
+	if !wiki.ValidPageSlug(slug) {
+		http.Error(w, "invalid slug", http.StatusBadRequest)
+		return
+	}
+	if !h.api.CanWriteSlug(r.Context(), slug) {
 		writeNamespaceDenied(w)
 		return
 	}

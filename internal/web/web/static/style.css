@@ -2489,21 +2489,79 @@ body main > .ui-notice--banner[data-stack]:not([data-stack="0"]) {
 	border: var(--field-border-w) solid var(--border-visible);
 	color: var(--fg-strong);
 	border-radius: var(--radius);
-	padding: 2px 4px;
+	padding: 0.2rem 0.45rem;
 	font-family: inherit;
 	font-size: inherit;
+}
+
+.settings-row select:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
 }
 
 .settings-row .token-meta {
 	color: var(--fg-muted);
 	font-size: 0.85rem;
 	flex: 1 1 auto;
-	min-width: max-content;
+	min-width: 0;
+}
+
+.token-row {
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 1rem;
+	padding: 0.65rem 0;
+	border-bottom: var(--border-w) solid var(--chrome-border);
+}
+
+.token-info {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	flex: 1 1 18rem;
+	min-width: 0;
+}
+
+.token-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.25rem 0.75rem;
+}
+
+.token-name {
+	color: var(--fg-strong);
+	font-weight: 500;
 }
 
 .settings-row.user-row {
 	flex-wrap: wrap;
-	padding: 0.6rem 0;
+	padding: 0.75rem 0;
+	border-bottom: var(--border-w) solid var(--chrome-border);
+}
+
+.settings-row.user-row:last-of-type {
+	border-bottom: 0;
+}
+
+.user-identity {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+}
+
+.user-name {
+	color: var(--fg-strong);
+}
+
+.user-self {
+	color: var(--fg-muted);
+	font-size: 0.85em;
+}
+
+.user-auth-kind {
+	color: var(--fg-faint);
+	font-size: 0.75rem;
 }
 
 .user-row .scope-checks {
@@ -2515,6 +2573,139 @@ body main > .ui-notice--banner[data-stack]:not([data-stack="0"]) {
 	flex-wrap: wrap;
 	gap: 0.5rem;
 	margin-inline-start: auto;
+}
+
+.user-ns-access {
+	flex: 1 0 100%;
+	margin-top: 0.5rem;
+}
+
+.user-ns-access > details > summary {
+	color: var(--fg-muted);
+	font-size: 0.85rem;
+	padding: 0.2rem 0;
+}
+
+.user-ns-column {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	flex: 1;
+	min-width: 0;
+}
+
+.user-ns-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 0.65rem;
+	margin-top: 0.5rem;
+}
+
+.user-ns-column .user-ns-fields {
+	margin-top: 0;
+}
+
+.user-ns-fields[hidden] {
+	display: none;
+}
+
+.ns-picker-list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.45rem;
+	flex: 1;
+	min-width: 0;
+	max-width: 28rem;
+}
+
+.ns-picker-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 10rem;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 2rem;
+}
+
+.ns-picker-name {
+	color: var(--fg-strong);
+	overflow-wrap: anywhere;
+}
+
+.ns-role-select {
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.ns-role-select.is-inactive {
+	visibility: hidden;
+}
+
+.visibility-choices {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	flex: 1;
+	min-width: 0;
+	max-width: 28rem;
+}
+
+.visibility-choice {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.7rem;
+	padding: 0.65rem 0.85rem;
+	border: var(--field-border-w) solid var(--border-visible);
+	border-radius: var(--radius);
+	cursor: pointer;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	color: var(--fg-strong);
+}
+
+.visibility-choice:has(input:checked) {
+	border-color: var(--primary);
+	background: color-mix(in srgb, var(--primary) 8%, var(--bg));
+}
+
+.visibility-choice-text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.visibility-choice-text strong {
+	color: var(--fg-strong);
+	font-weight: 500;
+}
+
+.visibility-choice-text small {
+	color: var(--fg-muted);
+	font-size: 0.8rem;
+	line-height: 1.45;
+}
+
+.static-preview-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	margin-top: 1rem;
+	padding-top: 0.85rem;
+	border-top: var(--border-w) solid var(--chrome-border);
+}
+
+.static-preview-row .settings-note {
+	margin: 0;
+}
+
+.oauth-namespace-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 8.5rem;
+	align-items: center;
+	gap: 0.5rem;
 }
 
 .scope-checks {
@@ -2581,10 +2772,10 @@ body main > .ui-notice--banner[data-stack]:not([data-stack="0"]) {
 .oauth-fieldset legend { color: var(--fg-strong); font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
 .oauth-choice {
 	display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.85rem 1rem;
-	margin-top: 0.6rem; border: var(--border-w) solid var(--border-visible); border-radius: var(--radius);
+	margin-top: 0.6rem; border: var(--field-border-w) solid var(--border-visible); border-radius: var(--radius);
 	cursor: pointer; min-width: 0;
 }
-.oauth-choice:has(input:checked) { border-color: var(--primary-muted); background: color-mix(in srgb, var(--primary) 5%, var(--bg)); }
+.oauth-choice:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--bg)); }
 .oauth-choice > span { min-width: 0; }
 .oauth-choice strong { display: block; font-size: 0.85rem; font-weight: 600; color: var(--fg-strong); }
 .oauth-choice small { display: block; font-size: 0.8rem; color: var(--fg-muted); line-height: 1.6; margin-top: 0.2rem; }
@@ -2791,6 +2982,15 @@ body.no-sidebar { --settings-pad: 20px; }
 	padding: 0.4rem 0;
 }
 
+.settings-row--top {
+	align-items: flex-start;
+}
+
+.settings-row--top > label:not(.scope-check):not(.visibility-choice):not(.oauth-choice),
+.settings-row--top > .settings-row-label {
+	padding-top: 0.25rem;
+}
+
 /* Every setting and group is linkable by its key, e.g. #git.token. */
 .settings-anchor {
 	scroll-margin-top: 4rem;
@@ -2813,7 +3013,7 @@ body.no-sidebar { --settings-pad: 20px; }
 
 /* Field labels share one column so every control in a section starts at the
    same edge; long labels wrap rather than push their control along. */
-.settings-row label:not(.scope-check),
+.settings-row label:not(.scope-check):not(.visibility-choice):not(.oauth-choice),
 .settings-row .settings-row-label {
 	flex: 0 0 var(--settings-label-w);
 	color: var(--primary);
@@ -2822,9 +3022,19 @@ body.no-sidebar { --settings-pad: 20px; }
 
 /* A row without an info icon keeps its control on the same edge as rows with one. */
 @media (min-width: 900px) {
-	.settings-row label:not(.scope-check):not(:has(+ .ui-info)),
+	.settings-row label:not(.scope-check):not(.visibility-choice):not(.oauth-choice):not(:has(+ .ui-info)),
 	.settings-row .settings-row-label:not(:has(+ .ui-info)) {
 		flex-basis: calc(var(--settings-label-w) + var(--settings-info-slot));
+	}
+
+	.settings-row textarea {
+		flex: 1 1 0;
+		width: auto;
+		min-width: 0;
+	}
+
+	.settings-row select:not(.ns-role-select) {
+		min-width: 11rem;
 	}
 }
 
@@ -2841,13 +3051,22 @@ body.no-sidebar { --settings-pad: 20px; }
 	font-size: inherit;
 }
 
-.settings-row input[type="checkbox"] {
-	/* The general input rule makes controls flex: 1, which turns a checkbox
-	   into a wide, confusing click target. Keep native toggles compact. */
+.settings-row input[type="checkbox"],
+.settings-row input[type="radio"] {
+	/* The general input rule makes controls flex: 1, which turns a checkbox or
+	   radio into a wide, confusing click target. Keep native toggles compact. */
 	flex: 0 0 auto;
 	min-width: 1rem;
 	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
 	accent-color: var(--primary);
+}
+
+.visibility-choice input[type="radio"] {
+	margin-top: 0.15rem;
 }
 
 .settings-row input:focus {
@@ -2872,8 +3091,9 @@ body.no-sidebar { --settings-pad: 20px; }
 
 .settings-actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 0.75rem;
-	margin-top: 0.5rem;
+	margin-top: 0.75rem;
 }
 
 /* Namespace editor: one bordered block per namespace, since each is its own
@@ -2981,13 +3201,14 @@ body.no-sidebar { --settings-pad: 20px; }
 .widget-group {
 	display: grid;
 	grid-template-columns: calc(var(--settings-label-w) + var(--settings-info-slot)) minmax(0, 1fr);
-	align-items: center;
+	align-items: start;
 	gap: 0.5rem;
 }
 
 .widget-slot {
 	font-size: 0.75rem;
 	color: var(--fg-faint);
+	padding-top: 0.35rem;
 }
 
 .widget-chips {
@@ -3021,6 +3242,7 @@ body.no-sidebar { --settings-pad: 20px; }
 	position: sticky;
 	bottom: 0;
 	background: var(--bg);
+	border-top: var(--border-w) solid var(--chrome-border);
 	padding: 0.75rem 0;
 	margin-top: 0;
 	z-index: 1;
@@ -3056,9 +3278,35 @@ body.no-sidebar { --settings-pad: 20px; }
 
 @media (max-width: 899px) {
 	/* The label and its info icon share the first line; the control wraps below. */
-	.settings-row label:not(.scope-check),
+	.settings-row label:not(.scope-check):not(.visibility-choice):not(.oauth-choice),
 	.settings-row .settings-row-label {
 		flex: 1 1 calc(100% - 2rem);
+	}
+
+	.settings-row--top > label:not(.scope-check):not(.visibility-choice):not(.oauth-choice),
+	.settings-row--top > .settings-row-label {
+		padding-top: 0;
+	}
+
+	.user-actions {
+		margin-inline-start: 0;
+	}
+
+	.namespace-row .ui-actions,
+	.visibility-choices,
+	.ns-picker-list,
+	.user-ns-column {
+		flex: 1 0 100%;
+		margin-inline-start: 0;
+		max-width: none;
+	}
+
+	.ns-picker-row {
+		grid-template-columns: minmax(0, 1fr) 8.5rem;
+	}
+
+	.oauth-namespace-row {
+		grid-template-columns: minmax(0, 1fr) 8rem;
 	}
 
 	.settings-row .ui-choice:has(> input) {

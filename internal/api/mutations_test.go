@@ -22,6 +22,7 @@ func newMutationAPI(t *testing.T, ix *search.Index) (*API, *store.Store) {
 	}
 	a := New(st, ix, nil)
 	a.SetConfig(config.Config{Git: config.GitConfig{Author: "Tester <tester@hmd.local>"}})
+	a.SetNamespaces(wiki.NamespaceRegistry{"notes": {}})
 	return a, st
 }
 

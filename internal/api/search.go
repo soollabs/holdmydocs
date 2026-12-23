@@ -49,7 +49,7 @@ func (a *API) SearchPages(ctx context.Context, query string) ([]PageHit, error) 
 	}
 	results := make([]PageHit, 0, len(hits))
 	for _, hit := range hits {
-		if !AllowSlug(ctx, hit.Slug) {
+		if !a.CanReadSlug(ctx, hit.Slug) {
 			continue
 		}
 		results = append(results, PageHit{Slug: hit.Slug, Title: hit.Title, Snippet: hit.Snippet, Tags: hit.Tags})
@@ -103,7 +103,7 @@ func (a *API) PageSearch(ctx context.Context, query, namespace string, offset, l
 	}
 	result := &PageSearchResult{Hits: make([]PageHit, 0, len(hits)), More: more, Next: offset + len(hits)}
 	for _, hit := range hits {
-		if AllowSlug(ctx, hit.Slug) {
+		if a.CanReadSlug(ctx, hit.Slug) {
 			result.Hits = append(result.Hits, PageHit{Slug: hit.Slug, Title: hit.Title, Snippet: hit.Snippet, Tags: hit.Tags})
 		}
 	}
@@ -119,7 +119,7 @@ func (a *API) checkSearchNamespace(ctx context.Context, namespace string) error 
 	if err := wiki.CheckNamespaceName(namespace); err != nil {
 		return InvalidInput(err.Error(), err)
 	}
-	if !AllowNamespace(ctx, namespace) {
+	if !a.CanReadNamespace(ctx, namespace) {
 		return Forbidden("namespace access denied")
 	}
 	return nil
@@ -178,7 +178,7 @@ func (a *API) SearchAttachments(ctx context.Context, query, namespace string, li
 	}
 	results := make([]AttachmentHit, 0, limit)
 	for _, hit := range hits {
-		if !AllowSlug(ctx, hit.OwnerSlug) {
+		if !a.CanReadSlug(ctx, hit.OwnerSlug) {
 			continue
 		}
 		results = append(results, AttachmentHit{

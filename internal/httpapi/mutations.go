@@ -87,7 +87,7 @@ type conflictResponse struct {
 // than writeAPIError.
 func (h *Handlers) savePage(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if !api.AllowSlug(r.Context(), slug) {
+	if !h.api.CanWriteSlug(r.Context(), slug) {
 		writeNamespaceDenied(w)
 		return
 	}

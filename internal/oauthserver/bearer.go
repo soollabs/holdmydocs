@@ -2,6 +2,7 @@ package oauthserver
 
 import (
 	"context"
+	"maps"
 	"time"
 
 	"hmd/internal/auth"
@@ -74,6 +75,7 @@ func (v *bearerVerifier) VerifyBearer(ctx context.Context, raw, path string) (au
 		return auth.TokenPrincipal{}, false
 	}
 	var namespaces []string
+	var namespaceGrants map[string]auth.NamespaceRole
 	switch grant.NamespaceMode {
 	case "all":
 		// nil is the established representation for unrestricted namespace use.
@@ -82,12 +84,15 @@ func (v *bearerVerifier) VerifyBearer(ctx context.Context, raw, path string) (au
 			return auth.TokenPrincipal{}, false
 		}
 		namespaces = append([]string{}, grant.Namespaces...)
+		if len(grant.NamespaceGrants) > 0 {
+			namespaceGrants = maps.Clone(grant.NamespaceGrants)
+		}
 	default:
 		return auth.TokenPrincipal{}, false
 	}
 	return auth.TokenPrincipal{
-		User: record.User, Namespaces: namespaces, Scopes: effective,
-		GrantID: grant.ID, FamilyID: record.FamilyID,
+		User: record.User, Namespaces: namespaces, NamespaceGrants: namespaceGrants,
+		Scopes: effective, GrantID: grant.ID, FamilyID: record.FamilyID,
 	}, true
 }
 

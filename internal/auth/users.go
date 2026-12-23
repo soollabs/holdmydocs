@@ -61,12 +61,25 @@ func (a *Auth) DeleteUser(name string) error {
 		return ErrLastAdmin
 	}
 	delete(a.users, name)
+	policiesChanged := false
+	for ns, policy := range a.nsPolicies {
+		if policy.Owner == name {
+			policy.Owner = ""
+			a.nsPolicies[ns] = policy
+			policiesChanged = true
+		}
+	}
 	for digest, token := range a.tokenCache {
 		if token.user == name {
 			delete(a.tokenCache, digest)
 		}
 	}
 	a.revokeUserSessionsLocked(name)
+	if policiesChanged {
+		if err := a.saveNamespacePoliciesLocked(); err != nil {
+			return err
+		}
+	}
 	if err := a.save(); err != nil {
 		return err
 	}

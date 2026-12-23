@@ -80,12 +80,9 @@ func isLocalURL(target string) bool {
 }
 
 func (app *App) handleNewPage(w http.ResponseWriter, r *http.Request) {
-	if !app.apiClient().HasScope(r.Context(), api.ScopeWrite) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
 	ns := r.URL.Query().Get("ns")
-	if !app.requireTokenNamespace(w, r, ns) {
+	if !app.apiClient().CanWriteNamespace(r.Context(), ns) {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	nsCfg, ok := app.Namespaces()[ns]
@@ -114,7 +111,8 @@ func (app *App) handleNewPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slug := wiki.NamespaceSlug(ns, slugRel)
-	if !app.requireTokenSlug(w, r, slug) {
+	if !app.apiClient().CanWriteSlug(r.Context(), slug) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 
@@ -202,7 +200,9 @@ func (app *App) handleViewPage(w http.ResponseWriter, r *http.Request) {
 
 	ns, _ := wiki.NamespaceFor(slug)
 	page.Body = app.injectTOC(r.Context(), page.Body, app.Namespaces().IndexSlug(ns), ns)
-	renderedBody, err := app.Render.Render(page.Body, ns)
+	renderedBody, err := app.Render.RenderFiltered(page.Body, ns, func(target string) bool {
+		return app.apiClient().CanReadSlug(r.Context(), target)
+	})
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -329,18 +329,31 @@ func (app *App) handlePageGet(w http.ResponseWriter, r *http.Request) {
 		app.notFound(w, r)
 		return
 	}
-	if !app.requireTokenSlug(w, r, slug) {
-		return
-	}
+	authed := app.currentUser(r) != ""
 	r.SetPathValue("slug", slug)
 	if r.URL.Query().Get("do") == "" {
-		if name, ok := app.namespaceIndexName(r.Context(), slug); ok {
-			app.handleNamespaceIndex(w, r, name)
-			return
+		nsName := strings.TrimSuffix(slug, "/")
+		if nsName != "" && !strings.Contains(nsName, "/") {
+			if app.apiClient().NamespaceSummary(r.Context(), nsName) != nil {
+				app.handleNamespaceIndex(w, r, nsName)
+				return
+			}
+			if _, exists := app.Namespaces()[nsName]; exists {
+				if authed {
+					app.tokenNamespaceDenied(w, r)
+					return
+				}
+				app.notFound(w, r)
+				return
+			}
 		}
 	}
 	if !isPageSlug(slug) {
 		app.notFound(w, r)
+		return
+	}
+	if authed && !app.apiClient().CanReadSlug(r.Context(), slug) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 	switch r.URL.Query().Get("do") {
@@ -359,24 +372,12 @@ func (app *App) handlePageGet(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (app *App) namespaceIndexName(ctx context.Context, path string) (string, bool) {
-	name := strings.TrimSuffix(path, "/")
-	if name == "" || strings.Contains(name, "/") {
-		return "", false
-	}
-	for _, entry := range app.apiClient().ListNamespaces(ctx) {
-		if entry.Name == name {
-			return entry.Name, true
-		}
-	}
-	return "", false
-}
-
 func (app *App) handleNamespaceIndex(w http.ResponseWriter, r *http.Request, name string) {
-	if !app.requireTokenNamespace(w, r, name) {
+	authed := app.currentUser(r) != ""
+	if authed && !app.apiClient().CanReadNamespace(r.Context(), name) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
-	authed := app.currentUser(r) != ""
 	summary := app.apiClient().NamespaceSummary(r.Context(), name)
 	if summary == nil || (!authed && !summary.Config.Public) {
 		app.notFound(w, r)
@@ -407,7 +408,7 @@ func (app *App) handleNamespaceIndex(w http.ResponseWriter, r *http.Request, nam
 		namespaceSkin, themeStyle = app.publicAppearance(summary.Config.Skin, summary.Config.Palette)
 	}
 
-	tagPages := filterBacklinkEntries(r.Context(), summary.Pages)
+	tagPages := app.filterBacklinkEntries(r.Context(), summary.Pages)
 	app.render(w, r, http.StatusOK, "namespace", TemplateData{
 		Authed:             authed,
 		SiteName:           siteName,
@@ -432,7 +433,12 @@ func (app *App) handleNamespaceIndex(w http.ResponseWriter, r *http.Request, nam
 
 func (app *App) handleHiddenGet(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("path")
-	if !app.requireTokenSlug(w, r, slug) {
+	if !wiki.ValidPageSlug(slug) && !wiki.ValidPageSegment(slug) {
+		app.notFound(w, r)
+		return
+	}
+	if !app.apiClient().CanReadHidden(r.Context(), slug) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 	r.SetPathValue("slug", slug)
@@ -447,11 +453,12 @@ func (app *App) handleHiddenGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *App) handleEditPage(w http.ResponseWriter, r *http.Request) {
-	if !app.apiClient().CanViewEditor(r.Context()) {
+	slug := r.PathValue("slug")
+	ns, _ := wiki.NamespaceFor(slug)
+	if !app.apiClient().CanViewEditorInNamespace(r.Context(), ns) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	slug := r.PathValue("slug")
 
 	page := wiki.Page{Slug: slug, Title: slug}
 	baseHash := ""
@@ -667,7 +674,8 @@ func healthReportHTML(report api.HealthReport, titles map[string]string) templat
 
 func (app *App) handlePageDiff(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if !app.requireTokenSlug(w, r, slug) {
+	if !app.apiClient().CanReadSlug(r.Context(), slug) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 	hashA := r.URL.Query().Get("a")
@@ -696,7 +704,8 @@ func (app *App) handlePageDiff(w http.ResponseWriter, r *http.Request) {
 
 func (app *App) handleHistory(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if !app.requireTokenSlug(w, r, slug) {
+	if !app.apiClient().CanReadSlug(r.Context(), slug) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 
@@ -743,7 +752,8 @@ func (app *App) handleHistory(w http.ResponseWriter, r *http.Request) {
 
 func (app *App) handleViewRev(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if !app.requireTokenSlug(w, r, slug) {
+	if !app.apiClient().CanReadSlug(r.Context(), slug) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 	hash := r.URL.Query().Get("hash")
@@ -757,7 +767,9 @@ func (app *App) handleViewRev(w http.ResponseWriter, r *http.Request) {
 	page := wiki.Page{Slug: revision.Slug, Title: revision.Title, Tags: revision.Tags, Body: revision.Body}
 	ns, _ := wiki.NamespaceFor(slug)
 	page.Body = app.injectTOC(r.Context(), page.Body, app.Namespaces().IndexSlug(ns), ns)
-	renderedBody, err := app.Render.Render(page.Body, ns)
+	renderedBody, err := app.Render.RenderFiltered(page.Body, ns, func(target string) bool {
+		return app.apiClient().CanReadSlug(r.Context(), target)
+	})
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -799,13 +811,15 @@ func (app *App) handleHiddenIndex(w http.ResponseWriter, r *http.Request) {
 
 func (app *App) handleViewHidden(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if !app.requireTokenSlug(w, r, slug) {
+	if !app.apiClient().CanReadHidden(r.Context(), slug) {
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 
 	view, err := app.apiClient().ViewHidden(r.Context(), slug)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		switch api.CategoryOf(err) {
+		case api.CategoryNotFound:
 			app.render(w, r, http.StatusNotFound, "create", TemplateData{
 				Authed:      true,
 				Title:       i18n.T("web.pages.not_found_title"),
@@ -813,13 +827,21 @@ func (app *App) handleViewHidden(w http.ResponseWriter, r *http.Request) {
 				RoutePrefix: wiki.HiddenRoutePrefix,
 			})
 			return
+		case api.CategoryForbidden:
+			app.tokenNamespaceDenied(w, r)
+			return
+		case api.CategoryInvalidInput:
+			app.notFound(w, r)
+			return
 		}
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
 	hiddenNS, _ := wiki.NamespaceFor(slug)
-	renderedBody, err := app.Render.Render(view.Body, hiddenNS)
+	renderedBody, err := app.Render.RenderFiltered(view.Body, hiddenNS, func(target string) bool {
+		return app.apiClient().CanReadSlug(r.Context(), target)
+	})
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -835,12 +857,9 @@ func (app *App) handleViewHidden(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *App) handleEditHidden(w http.ResponseWriter, r *http.Request) {
-	if !app.apiClient().CanViewSettings(r.Context()) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
 	slug := r.PathValue("slug")
-	if !app.requireTokenSlug(w, r, slug) {
+	if !app.apiClient().CanViewHiddenEditor(r.Context(), slug) {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 

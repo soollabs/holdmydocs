@@ -39,7 +39,7 @@ func (a *API) ListPages(ctx context.Context) ([]PageSummary, error) {
 	titles := a.index.Titles()
 	pages := make([]PageSummary, 0, len(titles))
 	for slug, title := range titles {
-		if !AllowSlug(ctx, slug) {
+		if !a.CanReadSlug(ctx, slug) {
 			continue
 		}
 		pages = append(pages, PageSummary{Slug: slug, Title: title, Tags: a.index.TagsFor(slug)})
@@ -182,10 +182,6 @@ func (a *API) filterTags(ctx context.Context, namespace string, scoped bool) []w
 // TagPages returns a tag's display name and the caller-visible pages carrying
 // it, sorted by slug.
 func (a *API) TagPages(ctx context.Context, tagSlug string) (string, []PageSummary) {
-	name := a.index.TagName(tagSlug)
-	if name == "" {
-		name = tagSlug
-	}
 	titles := a.index.Titles()
 	pages := make([]PageSummary, 0)
 	for _, slug := range a.index.PagesForTag(tagSlug) {
@@ -193,6 +189,12 @@ func (a *API) TagPages(ctx context.Context, tagSlug string) (string, []PageSumma
 			continue
 		}
 		pages = append(pages, PageSummary{Slug: slug, Title: titles[slug], Tags: a.index.TagsFor(slug)})
+	}
+	name := tagSlug
+	if len(pages) > 0 {
+		if canonical := a.index.TagName(tagSlug); canonical != "" {
+			name = canonical
+		}
 	}
 	return name, pages
 }
@@ -213,7 +215,11 @@ func (a *API) HiddenPages(ctx context.Context) ([]PageSummary, error) {
 	pages := make([]PageSummary, 0, len(paths))
 	for _, path := range paths {
 		slug := wiki.HiddenSlug(path)
-		if !AllowSlug(ctx, slug) {
+		if wiki.ValidPageSlug(slug) {
+			if !a.CanReadSlug(ctx, slug) {
+				continue
+			}
+		} else if !AllowSlug(ctx, slug) {
 			continue
 		}
 		content, _, err := a.store.Read(path)
@@ -233,7 +239,15 @@ func (a *API) ViewHidden(ctx context.Context, slug string) (*PageView, error) {
 	if err := a.RequireScope(ctx, ScopeRead); err != nil {
 		return nil, err
 	}
-	if !AllowSlug(ctx, slug) {
+	// Root hidden files such as .help.md have a single-segment slug ("help");
+	// namespaced hidden pages (such as templates) follow normal namespace access.
+	if wiki.ValidPageSlug(slug) {
+		if !a.CanReadSlug(ctx, slug) {
+			return nil, Forbidden("namespace access denied")
+		}
+	} else if !wiki.ValidPageSegment(slug) {
+		return nil, InvalidInput("invalid page identifier", nil)
+	} else if !AllowSlug(ctx, slug) {
 		return nil, Forbidden("namespace access denied")
 	}
 	content, hash, err := a.store.Read(wiki.HiddenFile(slug))

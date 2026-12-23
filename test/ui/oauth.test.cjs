@@ -83,6 +83,44 @@ test('removing administrator access never silently grants all namespaces', () =>
   assert.equal(f.approve.disabled, true);
 });
 
+test('per-namespace role selectors enable only for checked namespaces when write scope is selected', () => {
+  const state = { scope: true, write: true, admin: false, all: false, checked: new Set(['notes']) };
+  const approve = { disabled: true };
+  const validation = {}, namespaces = {}, warning = {}, events = {};
+  const notesSelect = { dataset: { namespaceRole: 'notes' }, disabled: true };
+  const workSelect = { dataset: { namespaceRole: 'work' }, disabled: true };
+  const list = {
+    querySelectorAll(selector) {
+      if (selector === 'input') return [];
+      if (selector === 'select[data-namespace-role]') return [notesSelect, workSelect];
+      if (selector === 'input[name="namespace"]:checked') return Array.from(state.checked).map(value => ({ value }));
+      return [];
+    }
+  };
+  const form = {
+    querySelector(selector) {
+      if (selector === 'button[value="approve"]') return approve;
+      if (selector === 'input[name="scope"]:checked') return state.scope ? {} : null;
+      if (selector === 'input[name="scope"][value="admin"]:checked') return state.admin ? {} : null;
+      if (selector === 'input[name="scope"][value="write"]:checked') return state.write ? {} : null;
+      if (selector === 'input[name="namespace_mode"]:checked') return { value: state.all ? 'all' : 'selected' };
+      if (selector === 'input[name="namespace"]:checked') return state.checked.size ? {} : null;
+      throw Error(selector);
+    },
+    addEventListener(event, callback) { events[event] = callback; }
+  };
+  const nodes = {
+    'oauth-consent-form': form, 'oauth-consent-validation': validation,
+    'oauth-namespace-access': namespaces, 'oauth-admin-warning': warning, 'oauth-namespace-list': list
+  };
+  vm.runInNewContext(source, { window: { HMDComponents: components, hmdT }, document: { getElementById: id => nodes[id], querySelectorAll: () => [] } });
+  assert.equal(notesSelect.disabled, false);
+  assert.equal(workSelect.disabled, true);
+  state.write = false;
+  events.change();
+  assert.equal(notesSelect.disabled, true);
+});
+
 for (const mode of ['available', 'denied', 'absent']) {
   test(`credential copy handles ${mode} clipboard without retaining a second secret`, async () => {
     const events = {}, status = {}, copied = [];

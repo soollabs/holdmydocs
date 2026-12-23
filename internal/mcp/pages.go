@@ -188,7 +188,7 @@ func (s *Server) registerPages(server *sdk.Server) {
 			if err := wiki.CheckNamespaceName(in.Namespace); err != nil {
 				return nil, mcpListOut{}, fmt.Errorf("invalid namespace %q: %w", in.Namespace, err)
 			}
-			if err := s.requireNamespace(ctx, in.Namespace); err != nil {
+			if err := s.requireNamespace(ctx, in.Namespace, api.ScopeRead); err != nil {
 				return nil, mcpListOut{}, err
 			}
 		}
@@ -216,7 +216,7 @@ func (s *Server) registerPages(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpPageOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeRead); err != nil {
 			return nil, mcpPageOut{}, err
 		}
 		view, err := s.api.ViewPage(ctx, slug)
@@ -244,7 +244,7 @@ func (s *Server) registerPages(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpSaveOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeWrite); err != nil {
 			return nil, mcpSaveOut{}, err
 		}
 		save := api.SavePageInput{Slug: slug, BaseHash: in.BaseHash}
@@ -300,7 +300,7 @@ func (s *Server) registerPages(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpDeleteOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeWrite); err != nil {
 			return nil, mcpDeleteOut{}, err
 		}
 		_, err = s.api.DeletePage(ctx, slug, false, in.BaseHash)
@@ -327,10 +327,10 @@ func (s *Server) registerPages(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpSaveOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeWrite); err != nil {
 			return nil, mcpSaveOut{}, err
 		}
-		if err := s.requireSlug(ctx, newSlug); err != nil {
+		if err := s.requireSlug(ctx, newSlug, api.ScopeWrite); err != nil {
 			return nil, mcpSaveOut{}, err
 		}
 		if newSlug == slug {
@@ -363,7 +363,7 @@ func (s *Server) registerPages(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpRenameOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeWrite); err != nil {
 			return nil, mcpRenameOut{}, err
 		}
 		if in.BaseHash == "" {
@@ -426,7 +426,7 @@ func (s *Server) registerEditTool(server *sdk.Server) {
 		if err != nil {
 			return nil, mcpEditOut{}, err
 		}
-		if err := s.requireSlug(ctx, slug); err != nil {
+		if err := s.requireSlug(ctx, slug, api.ScopeWrite); err != nil {
 			return nil, mcpEditOut{}, err
 		}
 		edits := make([]api.PageEdit, 0, len(in.Edits))

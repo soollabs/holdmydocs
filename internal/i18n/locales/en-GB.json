@@ -172,13 +172,45 @@
     "description": "Administrator warning. Names lists bootstrap environment variable names as code; Link opens user management.",
     "other": "{{.Names}} only create the first user and are ignored now. Remove them from the environment; manage accounts under {{.Link}}."
   },
+  "admin.users.can_create_namespaces": {
+    "description": "Checkbox allowing a non-admin user to create private personal namespaces.",
+    "other": "Can create personal namespaces"
+  },
   "admin.users.create": {
     "description": "Button that creates a new user.",
     "other": "Create user"
   },
+  "admin.users.grant_existing_namespaces": {
+    "description": "Disclosure label for granting existing namespaces when creating a user.",
+    "other": "Grant access to existing namespaces"
+  },
+  "admin.users.namespace_access": {
+    "description": "Disclosure label for per-namespace access controls on a user.",
+    "other": "Namespace access"
+  },
+  "admin.users.namespace_access_admin_note": {
+    "description": "Note shown when a user has the admin scope.",
+    "other": "Administrators have full access to every namespace."
+  },
+  "admin.users.namespace_role_aria": {
+    "description": "Accessible label for a user's role selector on one namespace. {{.Namespace}} is the namespace name.",
+    "other": "Access level for {{.Namespace}}"
+  },
   "admin.users.password_label": {
     "description": "Label for the new user's password input.",
     "other": "password"
+  },
+  "admin.users.role_none": {
+    "description": "Dropdown option granting no access to a namespace.",
+    "other": "No access"
+  },
+  "admin.users.role_read": {
+    "description": "Dropdown option granting read-only access to a namespace.",
+    "other": "Read only"
+  },
+  "admin.users.role_write": {
+    "description": "Dropdown option granting read and write access to a namespace.",
+    "other": "Read & write"
   },
   "admin.users.scopes_label": {
     "description": "Label for the scope checkboxes when creating a user.",
@@ -1658,6 +1690,34 @@
     "description": "Shown after the page count when the namespace is public.",
     "other": "public"
   },
+  "namespace_edit.access_all_users": {
+    "description": "Radio option making a namespace visible to all signed-in users.",
+    "other": "All signed-in users"
+  },
+  "namespace_edit.access_all_users_help": {
+    "description": "Help text for the all signed-in users visibility option.",
+    "other": "Every signed-in user gets access, capped by their account scopes."
+  },
+  "namespace_edit.access_public": {
+    "description": "Radio option making a namespace publicly readable.",
+    "other": "Public"
+  },
+  "namespace_edit.access_public_help": {
+    "description": "Help text for the public visibility option.",
+    "other": "Anyone can read without signing in. Only administrators and granted users can edit."
+  },
+  "namespace_edit.access_specific": {
+    "description": "Radio option restricting a namespace to specific users.",
+    "other": "Only specific users"
+  },
+  "namespace_edit.access_specific_help": {
+    "description": "Help text for the specific users visibility option.",
+    "other": "Private to administrators and anyone granted access below."
+  },
+  "namespace_edit.all_users_role_label": {
+    "description": "Label for the role granted to all signed-in users.",
+    "other": "signed-in access"
+  },
   "namespace_edit.custom_bots_label": {
     "description": "Label of the custom bots input.",
     "other": "custom bots"
@@ -1731,6 +1791,10 @@
     "description": "Placeholder of the index page input. {{.Name}} is the namespace name, or 'ns' when the namespace is new.",
     "other": "optional: page name shown at /{{.Name}}/ instead of the page list"
   },
+  "namespace_edit.legend_access": {
+    "description": "Legend of the visibility and access fieldset in the namespace editor.",
+    "other": "visibility & access"
+  },
   "namespace_edit.legend_general": {
     "description": "Legend of the general settings section of the namespace form.",
     "other": "general"
@@ -1799,6 +1863,10 @@
     "description": "Placeholder of the namespace name input, an example value.",
     "other": "e.g. blog"
   },
+  "namespace_edit.owner_note": {
+    "description": "Note showing who owns a personal namespace. {{.Owner}} is the username.",
+    "other": "Personal namespace owned by {{.Owner}}."
+  },
   "namespace_edit.palette_default": {
     "description": "First option of the palette select, meaning the skin's default palette.",
     "other": "skin default"
@@ -1806,6 +1874,10 @@
   "namespace_edit.palette_label": {
     "description": "Label of the palette select.",
     "other": "palette"
+  },
+  "namespace_edit.personal_note": {
+    "description": "Note shown to non-admin users creating or editing a personal namespace.",
+    "other": "This is a personal namespace. Only you and administrators can view or edit it."
   },
   "namespace_edit.preview.code": {
     "description": "Sample inline code in the preview.",
@@ -1999,6 +2071,18 @@
     "description": "Placeholder of the tree order input.",
     "other": "optional: pages or folders, comma-separated"
   },
+  "namespace_edit.user_access_label": {
+    "description": "Label for the per-user access list in the namespace editor.",
+    "other": "user access"
+  },
+  "namespace_edit.user_access_note": {
+    "description": "Note explaining administrators always have full access to every namespace.",
+    "other": "Administrators always have read and write access to every namespace."
+  },
+  "namespace_edit.user_role_aria": {
+    "description": "Accessible label for choosing a user's role on a namespace. {{.User}} is the username.",
+    "other": "Namespace access for {{.User}}"
+  },
   "namespace_edit.visibility_label": {
     "description": "Label of the visibility setting row in the published view section.",
     "other": "visibility"
@@ -2052,6 +2136,22 @@
     "description": "Page heading and section legend of the namespace list.",
     "other": "namespaces"
   },
+  "namespaces.visibility_all_users_read": {
+    "description": "Visibility shown for a namespace readable by all signed-in users.",
+    "other": "all signed-in users (read)"
+  },
+  "namespaces.visibility_all_users_write": {
+    "description": "Visibility shown for a namespace editable by all signed-in users with write scope.",
+    "other": "all signed-in users (read & write)"
+  },
+  "namespaces.visibility_personal": {
+    "description": "Visibility shown to a user for their own private personal namespace.",
+    "other": "personal (private)"
+  },
+  "namespaces.visibility_personal_owner": {
+    "description": "Visibility shown to an administrator for a personal namespace. {{.Owner}} is the owning username.",
+    "other": "personal ({{.Owner}})"
+  },
   "namespaces.visibility_private": {
     "description": "Visibility shown for a namespace that is not public.",
     "other": "private"
@@ -2059,6 +2159,10 @@
   "namespaces.visibility_public": {
     "description": "Visibility shown for a namespace that allows anonymous access.",
     "other": "public"
+  },
+  "namespaces.visibility_specific": {
+    "description": "Visibility shown for a private namespace limited to specific users.",
+    "other": "specific users"
   },
   "oauth_clients.access_revoked_help": {
     "description": "Text on a disabled client card saying access was revoked and cannot be re-enabled.",
@@ -2300,6 +2404,10 @@
     "description": "Notice shown when JavaScript is disabled, explaining the connection can still be denied.",
     "other": "JavaScript is needed to approve this connection. You can still deny it."
   },
+  "oauth_consent.namespace_role_aria": {
+    "description": "Accessible label for choosing read or write access for one namespace in OAuth consent. {{.Namespace}} is the namespace name.",
+    "other": "Access level for {{.Namespace}}"
+  },
   "oauth_consent.namespaces_all": {
     "description": "Name of the option that grants access to all namespaces (bold).",
     "other": "All namespaces"
@@ -2537,6 +2645,18 @@
   "settings.namespaces.label": {
     "description": "Label of the group of checkboxes for restricting a token to namespaces.",
     "other": "namespace access"
+  },
+  "settings.tokens.namespace_role_aria": {
+    "description": "Accessible label for choosing read or write access for one namespace on a personal access token. {{.Namespace}} is the namespace name.",
+    "other": "Access level for {{.Namespace}}"
+  },
+  "settings.tokens.role_read": {
+    "description": "Option granting read-only access to a namespace for a token or OAuth connection.",
+    "other": "Read only"
+  },
+  "settings.tokens.role_write": {
+    "description": "Option granting read and write access to a namespace for a token or OAuth connection.",
+    "other": "Read & write"
   },
   "settings.new_token.copy_hint": {
     "description": "Note telling the user to copy a newly created token because it will not be shown again. Appears above and below the token field.",
@@ -2932,6 +3052,10 @@
   "web.settings.flash_wiki_saved": {
     "description": "Success notice after saving wiki settings. {{.Path}} is the repository-relative wiki config path.",
     "other": "Wiki settings saved to {{.Path}}"
+  },
+  "web.settings.namespace_section.access": {
+    "description": "Namespace editor subpage link for the visibility and access section.",
+    "other": "access"
   },
   "web.settings.namespace_section.general": {
     "description": "Namespace editor subpage link for the general section.",

@@ -1818,12 +1818,26 @@
   jsonForm($('form[action="/_/api/settings/author"]'), form => ({ git_author: fieldValue(form, 'git_author') }),
     () => { settingsReturn('saved=1'); });
 
-  jsonForm($('form[action="/_/api/settings/tokens"]'), form => ({
-    label: fieldValue(form, 'label'),
-    expiry: fieldValue(form, 'expiry'),
-    scopes: fieldCheckedList(form, 'scopes'),
-    namespaces: fieldCheckedList(form, 'namespaces')
-  }), data => {
+  jsonForm($('form[action="/_/api/settings/tokens"]'), form => {
+    const scopes = fieldCheckedList(form, 'scopes');
+    const namespaces = fieldCheckedList(form, 'namespaces');
+    const payload = {
+      label: fieldValue(form, 'label'),
+      expiry: fieldValue(form, 'expiry'),
+      scopes,
+      namespaces
+    };
+    const roleSelects = Array.from(form.querySelectorAll('select[data-token-ns-role]'));
+    if (roleSelects.length && namespaces.length && scopes.includes('write') && !scopes.includes('admin')) {
+      const roleByNS = new Map(roleSelects.map(sel => [sel.dataset.tokenNsRole, sel.value]));
+      const grants = {};
+      namespaces.forEach(ns => {
+        grants[ns] = roleByNS.has(ns) ? (roleByNS.get(ns) || 'read') : 'read';
+      });
+      payload.namespace_grants = grants;
+    }
+    return payload;
+  }, data => {
     const slot = $('#new-token-slot');
     const value = $('#new-token-value');
     const hint = $('#new-token-hint');
@@ -1840,17 +1854,39 @@
   // Admin screen: system configuration, users, export, wiki settings, setup.
   jsonForm($('form[action="/_/api/settings/server"]'), serverSettingsPayload,
     () => { settingsReturn('saved=1'); });
-  jsonForm($('form[action="/_/api/settings/users"]'), form => ({
-    name: fieldValue(form, 'name'),
-    password: fieldValue(form, 'password'),
-    scopes: fieldCheckedList(form, 'scopes')
-  }), () => { settingsReturn('saved=1'); });
-  // Each user row saves scopes; its Delete button posts to its formaction instead.
+  function userNamespaceGrants(form) {
+    const selects = Array.from(form.querySelectorAll('select[data-user-ns]'));
+    if (!selects.length) return undefined;
+    const grants = {};
+    selects.forEach(sel => { grants[sel.dataset.userNs] = sel.value; });
+    return grants;
+  }
+  jsonForm($('form[action="/_/api/settings/users"]'), form => {
+    const payload = {
+      name: fieldValue(form, 'name'),
+      password: fieldValue(form, 'password'),
+      scopes: fieldCheckedList(form, 'scopes'),
+      can_create_namespaces: fieldOn(form, 'can_create_namespaces')
+    };
+    const grants = userNamespaceGrants(form);
+    if (grants !== undefined) payload.namespace_grants = grants;
+    return payload;
+  }, () => { settingsReturn('saved=1'); });
+  // Each user row saves scopes and namespace access; its Delete button posts to its formaction instead.
   $$('form[action="/_/api/settings/users/scopes"]').forEach(form => {
-    jsonForm(form, (f, submitter) => (submitter && submitter.hasAttribute('formaction'))
-      ? { name: fieldValue(f, 'name') }
-      : { name: fieldValue(f, 'name'), scopes: fieldCheckedList(f, 'scopes') },
-    () => { settingsReturn('saved=1'); });
+    jsonForm(form, (f, submitter) => {
+      if (submitter && submitter.hasAttribute('formaction')) {
+        return { name: fieldValue(f, 'name') };
+      }
+      const payload = {
+        name: fieldValue(f, 'name'),
+        scopes: fieldCheckedList(f, 'scopes'),
+        can_create_namespaces: fieldOn(f, 'can_create_namespaces')
+      };
+      const grants = userNamespaceGrants(f);
+      if (grants !== undefined) payload.namespace_grants = grants;
+      return payload;
+    }, () => { settingsReturn('saved=1'); });
   });
   const resetDialog = $('#user-reset-dialog');
   if (resetDialog) {
@@ -1894,7 +1930,7 @@
     if (/\/namespaces\/(reset|delete)$/.test(action)) {
       return { name: fieldValue(form, 'name') };
     }
-    return {
+    const payload = {
       name: fieldValue(form, 'name'),
       template: fieldValue(form, 'template'),
       base_hash: fieldValue(form, 'basehash'),
@@ -1923,6 +1959,21 @@
         }))
       }
     };
+    const accessPanel = form.querySelector('#namespace-access-panel');
+    if (accessPanel && !accessPanel.hidden) {
+      const checkedVis = accessPanel.querySelector('input[name="visibility"]:checked');
+      if (checkedVis) {
+        payload.visibility = checkedVis.value;
+        payload.all_users_role = fieldValue(form, 'all_users_role');
+      }
+      const userSelects = Array.from(accessPanel.querySelectorAll('select[data-ns-user]'));
+      if (userSelects.length) {
+        const grants = {};
+        userSelects.forEach(sel => { grants[sel.dataset.nsUser] = sel.value; });
+        payload.user_grants = grants;
+      }
+    }
+    return payload;
   }, (data, form, url) => {
     // Deletion, and resetting an empty namespace, can remove the editor.
     if (/\/namespaces\/(reset|delete)$/.test(url)) {

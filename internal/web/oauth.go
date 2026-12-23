@@ -4,12 +4,29 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
+	"hmd/internal/auth"
 	"hmd/internal/httpmiddleware"
 	"hmd/internal/i18n"
 	"hmd/internal/oauthserver"
 )
+
+func (app *App) oauthUserNamespaces(user string) []string {
+	if user == "" {
+		return nil
+	}
+	reg := app.Namespaces()
+	names := reg.Names()
+	allowed := make([]string, 0, len(names))
+	for _, ns := range names {
+		if app.Auth.UserCanAccessNamespace(user, ns, auth.ScopeRead, reg[ns].Public) {
+			allowed = append(allowed, ns)
+		}
+	}
+	return allowed
+}
 
 func (app *App) handleOAuthAuthorizeGet(w http.ResponseWriter, r *http.Request) {
 	if app.OAuth == nil {
@@ -31,7 +48,8 @@ func (app *App) handleOAuthAuthorizeGet(w http.ResponseWriter, r *http.Request) 
 	if cookie, err := r.Cookie("hmd_session"); err == nil {
 		session = cookie.Value
 	}
-	started, err := app.OAuth.StartAuthorization(r, session, app.Namespaces().Names())
+	user, _ := app.Auth.UserFor(session)
+	started, err := app.OAuth.StartAuthorization(r, session, app.oauthUserNamespaces(user))
 	if err != nil {
 		// RFC 6749 section 4.1.2.1: once the client's redirect URI has been
 		// exactly validated, authorisation errors are sent back to the client.
@@ -104,10 +122,31 @@ func (app *App) handleOAuthAuthorizePost(w http.ResponseWriter, r *http.Request)
 	}
 	scopeValues := r.PostForm["scope"]
 	namespaces := r.PostForm["namespace"]
-	redirect, err := app.OAuth.CompleteAuthorization(
+	var namespaceGrants map[string]auth.NamespaceRole
+	hasRoleOverrides := false
+	for key := range r.PostForm {
+		if strings.HasPrefix(key, "namespace_role:") {
+			hasRoleOverrides = true
+			break
+		}
+	}
+	if hasRoleOverrides && modes[0] == "selected" && len(namespaces) > 0 && slices.Contains(scopeValues, "write") && !slices.Contains(scopeValues, "admin") {
+		namespaceGrants = make(map[string]auth.NamespaceRole, len(namespaces))
+		for _, ns := range namespaces {
+			rawRole := r.PostForm.Get("namespace_role:" + ns)
+			if rawRole != "" {
+				namespaceGrants[ns] = auth.NamespaceRole(rawRole)
+			} else if app.Auth.UserCanAccessNamespace(user, ns, auth.ScopeWrite, false) {
+				namespaceGrants[ns] = auth.NamespaceRoleWrite
+			} else {
+				namespaceGrants[ns] = auth.NamespaceRoleRead
+			}
+		}
+	}
+	redirect, err := app.OAuth.CompleteAuthorizationWithGrants(
 		handles[0], flowCookie.Value, user, sessionCookie.Value,
 		decisions[0] == "approve", strings.Join(scopeValues, " "),
-		modes[0], namespaces, app.Namespaces().Names(),
+		modes[0], namespaces, namespaceGrants, app.oauthUserNamespaces(user),
 	)
 	if err != nil {
 		writeOAuthWebError(w, err)

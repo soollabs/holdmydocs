@@ -9,6 +9,7 @@ import (
 	"hmd/internal/auth"
 	"hmd/internal/search"
 	"hmd/internal/store"
+	"hmd/internal/wiki"
 )
 
 type uploadAuthorizerFunc func(context.Context, string, string, string, string, []string) bool
@@ -27,7 +28,9 @@ func newAttachmentAPI(t *testing.T) (*API, *store.Store) {
 	if err != nil {
 		t.Fatalf("BuildIndex: %v", err)
 	}
-	return New(st, ix, nil), st
+	a := New(st, ix, nil)
+	a.SetNamespaces(wiki.NamespaceRegistry{"notes": {}})
+	return a, st
 }
 
 func TestCanonicalAttachmentFilename(t *testing.T) {
@@ -147,6 +150,7 @@ func TestReadAttachmentDeniesNamespace(t *testing.T) {
 
 func TestOAuthUploadCapabilityRechecksGrantAtRedemption(t *testing.T) {
 	a := New(nil, nil, nil)
+	a.SetNamespaces(wiki.NamespaceRegistry{"notes": {}})
 	called := false
 	a.SetOAuthUploadAuthorizer(uploadAuthorizerFunc(func(_ context.Context, grantID, familyID, user, slug string, scopes []string) bool {
 		called = true

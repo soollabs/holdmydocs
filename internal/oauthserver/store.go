@@ -49,47 +49,49 @@ type ClientRecord struct {
 // GrantRecord captures a user's explicit consent and the OAuth client bound to
 // it. Selected namespaces are never represented by a nil slice.
 type GrantRecord struct {
-	ID            string    `json:"id"`
-	User          string    `json:"user"`
-	ClientID      string    `json:"client_id"`
-	Issuer        string    `json:"issuer"`
-	Resource      string    `json:"resource"`
-	Scopes        []string  `json:"scopes"`
-	NamespaceMode string    `json:"namespace_mode"`
-	Namespaces    []string  `json:"namespaces"`
-	CreatedAt     time.Time `json:"created_at"`
-	ExpiresAt     time.Time `json:"expires_at"`
-	RevokedAt     time.Time `json:"revoked_at,omitzero"`
-	RevokedReason string    `json:"revoked_reason,omitempty"`
+	ID              string                        `json:"id"`
+	User            string                        `json:"user"`
+	ClientID        string                        `json:"client_id"`
+	Issuer          string                        `json:"issuer"`
+	Resource        string                        `json:"resource"`
+	Scopes          []string                      `json:"scopes"`
+	NamespaceMode   string                        `json:"namespace_mode"`
+	Namespaces      []string                      `json:"namespaces"`
+	NamespaceGrants map[string]auth.NamespaceRole `json:"namespace_grants,omitempty"`
+	CreatedAt       time.Time                     `json:"created_at"`
+	ExpiresAt       time.Time                     `json:"expires_at"`
+	RevokedAt       time.Time                     `json:"revoked_at,omitzero"`
+	RevokedReason   string                        `json:"revoked_reason,omitempty"`
 }
 
 // TokenRecord stores digests only. CodeDigest, AccessDigest and RefreshDigest
 // are indexes for one library token object; used refresh records are retained
 // as replay evidence until family expiry.
 type TokenRecord struct {
-	CodeDigest        string    `json:"code_digest,omitempty"`
-	AccessDigest      string    `json:"access_digest,omitempty"`
-	RefreshDigest     string    `json:"refresh_digest,omitempty"`
-	GrantID           string    `json:"grant_id"`
-	FamilyID          string    `json:"family_id"`
-	ClientID          string    `json:"client_id"`
-	User              string    `json:"user"`
-	RedirectURI       string    `json:"redirect_uri,omitempty"`
-	Issuer            string    `json:"issuer"`
-	Resource          string    `json:"resource"`
-	Scopes            []string  `json:"scopes"`
-	NamespaceMode     string    `json:"namespace_mode,omitempty"`
-	Namespaces        []string  `json:"namespaces,omitempty"`
-	PKCEChallenge     string    `json:"pkce_challenge,omitempty"`
-	PKCEChallengeAlg  string    `json:"pkce_challenge_method,omitempty"`
-	CreatedAt         time.Time `json:"created_at"`
-	CodeExpiresAt     time.Time `json:"code_expires_at,omitzero"`
-	AccessExpiresAt   time.Time `json:"access_expires_at,omitzero"`
-	RefreshExpiresAt  time.Time `json:"refresh_expires_at,omitzero"`
-	RefreshGeneration uint64    `json:"refresh_generation,omitempty"`
-	ConsumedAt        time.Time `json:"consumed_at,omitzero"`
-	RefreshUsedAt     time.Time `json:"refresh_used_at,omitzero"`
-	RevokedAt         time.Time `json:"revoked_at,omitzero"`
+	CodeDigest        string                        `json:"code_digest,omitempty"`
+	AccessDigest      string                        `json:"access_digest,omitempty"`
+	RefreshDigest     string                        `json:"refresh_digest,omitempty"`
+	GrantID           string                        `json:"grant_id"`
+	FamilyID          string                        `json:"family_id"`
+	ClientID          string                        `json:"client_id"`
+	User              string                        `json:"user"`
+	RedirectURI       string                        `json:"redirect_uri,omitempty"`
+	Issuer            string                        `json:"issuer"`
+	Resource          string                        `json:"resource"`
+	Scopes            []string                      `json:"scopes"`
+	NamespaceMode     string                        `json:"namespace_mode,omitempty"`
+	Namespaces        []string                      `json:"namespaces,omitempty"`
+	NamespaceGrants   map[string]auth.NamespaceRole `json:"namespace_grants,omitempty"`
+	PKCEChallenge     string                        `json:"pkce_challenge,omitempty"`
+	PKCEChallengeAlg  string                        `json:"pkce_challenge_method,omitempty"`
+	CreatedAt         time.Time                     `json:"created_at"`
+	CodeExpiresAt     time.Time                     `json:"code_expires_at,omitzero"`
+	AccessExpiresAt   time.Time                     `json:"access_expires_at,omitzero"`
+	RefreshExpiresAt  time.Time                     `json:"refresh_expires_at,omitzero"`
+	RefreshGeneration uint64                        `json:"refresh_generation,omitempty"`
+	ConsumedAt        time.Time                     `json:"consumed_at,omitzero"`
+	RefreshUsedAt     time.Time                     `json:"refresh_used_at,omitzero"`
+	RevokedAt         time.Time                     `json:"revoked_at,omitzero"`
 }
 
 type FamilyRecord struct {
@@ -311,6 +313,9 @@ func validateState(state oauthState) error {
 		if err != nil || len(scopes) != len(grant.Scopes) || !scopeSubset(grant.Scopes, client.AllowedScopes) {
 			return fmt.Errorf("invalid OAuth grant scopes %q", key)
 		}
+		if grant.NamespaceMode == "all" && len(grant.NamespaceGrants) > 0 {
+			return fmt.Errorf("invalid OAuth grant namespace grants %q", key)
+		}
 		if grant.NamespaceMode == "selected" {
 			if _, err := validateNamespaceSelection(grant.Namespaces, grant.Namespaces); err != nil {
 				return fmt.Errorf("invalid OAuth grant namespaces %q", key)
@@ -318,6 +323,19 @@ func validateState(state oauthState) error {
 			for _, namespace := range grant.Namespaces {
 				if !wiki.ValidNamespaceName(namespace) {
 					return fmt.Errorf("invalid OAuth grant namespace %q", key)
+				}
+			}
+			if len(grant.NamespaceGrants) > 0 {
+				if len(grant.NamespaceGrants) != len(grant.Namespaces) {
+					return fmt.Errorf("invalid OAuth grant namespace grants %q", key)
+				}
+				for namespace, role := range grant.NamespaceGrants {
+					if !slices.Contains(grant.Namespaces, namespace) || !role.Valid() {
+						return fmt.Errorf("invalid OAuth grant namespace grant %q", key)
+					}
+					if role == auth.NamespaceRoleWrite && !scopeSubset([]string{"write"}, grant.Scopes) {
+						return fmt.Errorf("invalid OAuth grant namespace write role %q", key)
+					}
 				}
 			}
 		}

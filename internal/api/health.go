@@ -88,7 +88,7 @@ func (a *API) healthAt(ctx context.Context, namespace string, now time.Time) (He
 	cutoff := now.Add(-stalePageAge)
 	for _, path := range paths {
 		slug := strings.TrimSuffix(path, ".md")
-		if !wiki.ValidPageSlug(slug) || !AllowSlug(ctx, slug) || !inNamespace(slug, namespace) {
+		if !wiki.ValidPageSlug(slug) || !a.CanReadSlug(ctx, slug) || !inNamespace(slug, namespace) {
 			continue
 		}
 		history, err := a.store.History(path)
@@ -133,7 +133,7 @@ func (a *API) healthLinks(ctx context.Context, namespace string) (HealthReport, 
 		if !wiki.ValidNamespaceName(namespace) {
 			return HealthReport{}, InvalidInput("invalid namespace", nil)
 		}
-		if !AllowNamespace(ctx, namespace) {
+		if !a.CanReadNamespace(ctx, namespace) {
 			return HealthReport{}, Forbidden("namespace access denied")
 		}
 	}
@@ -141,12 +141,12 @@ func (a *API) healthLinks(ctx context.Context, namespace string) (HealthReport, 
 	missing, orphans := a.index.Health(a.Namespaces().IndexSlugs())
 	report := HealthReport{Missing: []HealthEntry{}, Orphans: []string{}, Stale: []StalePageEntry{}}
 	for slug, sources := range missing {
-		if !AllowSlug(ctx, slug) || !inNamespace(slug, namespace) {
+		if !a.CanReadSlug(ctx, slug) || !inNamespace(slug, namespace) {
 			continue
 		}
 		allowedSources := make([]string, 0, len(sources))
 		for _, source := range sources {
-			if AllowSlug(ctx, source) {
+			if a.CanReadSlug(ctx, source) {
 				allowedSources = append(allowedSources, source)
 			}
 		}
@@ -156,7 +156,7 @@ func (a *API) healthLinks(ctx context.Context, namespace string) (HealthReport, 
 		report.Missing = append(report.Missing, HealthEntry{Slug: slug, Sources: allowedSources})
 	}
 	for _, slug := range orphans {
-		if AllowSlug(ctx, slug) && inNamespace(slug, namespace) {
+		if a.CanReadSlug(ctx, slug) && inNamespace(slug, namespace) {
 			report.Orphans = append(report.Orphans, slug)
 		}
 	}

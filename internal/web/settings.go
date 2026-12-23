@@ -28,27 +28,49 @@ type NamespaceTreeItem struct {
 	IsIndex bool
 }
 
+// NamespaceRow is one entry in the namespace directory view.
+type NamespaceRow struct {
+	api.NamespaceSummary
+	VisibilityLabel string
+	CanManage       bool
+	Owner           string
+}
+
+// TokenNamespaceOption is one namespace offered in the access-token form.
+type TokenNamespaceOption struct {
+	Name     string
+	CanWrite bool
+}
+
 type NamespaceManagementData struct {
-	CanWrite     bool
-	CanSettings  bool
-	Rows         []api.NamespaceSummary
-	Form         NamespaceListEntry
-	WidgetGroups []widgetSlotGroup
-	SlugPresets  []slugPresetView
-	SkinNames    []string
-	PaletteNames []string
-	Palettes     map[string]themePreset // JSON-encoded for the published-view preview
-	SkinPalettes map[string]string      // skin -> default palette for the preview
-	ServerSkin   string                 // skin a namespace without its own skin falls back to
-	Now          time.Time
-	TreeEditor   template.HTML
-	Error        string
-	Flash        string
-	FileCount    int                  // files in the namespace being edited; deleting removes them too
-	Section      string               // active editor section, one of namespaceSections
-	Images       []previewImageOption // PNG and JPEG attachments offered as the link preview image
-	ImageMissing bool                 // the configured link preview image is no longer an attachment
-	Sections     []namespaceSection   // editor pages, listed in the settings navigation
+	CanWrite      bool
+	CanSettings   bool
+	CanCreate     bool
+	CanEdit       bool
+	IsPersonal    bool
+	Rows          []NamespaceRow
+	Form          NamespaceListEntry
+	Visibility    string
+	AllUsersRole  string
+	UserGrants    map[string]auth.NamespaceRole
+	NonAdminUsers []auth.UserSummary
+	Owner         string
+	WidgetGroups  []widgetSlotGroup
+	SlugPresets   []slugPresetView
+	SkinNames     []string
+	PaletteNames  []string
+	Palettes      map[string]themePreset // JSON-encoded for the published-view preview
+	SkinPalettes  map[string]string      // skin -> default palette for the preview
+	ServerSkin    string                 // skin a namespace without its own skin falls back to
+	Now           time.Time
+	TreeEditor    template.HTML
+	Error         string
+	Flash         string
+	FileCount     int                  // files in the namespace being edited; deleting removes them too
+	Section       string               // active editor section, one of namespaceSections
+	Images        []previewImageOption // PNG and JPEG attachments offered as the link preview image
+	ImageMissing  bool                 // the configured link preview image is no longer an attachment
+	Sections      []namespaceSection   // editor pages, listed in the settings navigation
 }
 
 type FieldState struct {
@@ -60,42 +82,44 @@ type FieldState struct {
 
 // SettingsData is passed to the settings template.
 type SettingsData struct {
-	UsesPassword    bool
-	Fields          map[string]FieldState
-	ConfigPath      string
-	Flash           string // success message after a save
-	Error           string // validation error
-	MaxUploadBytes  int64
-	SyncPollMs      int
-	SyncMode        string
-	Palette         string
-	PaletteNames    []string
-	Palettes        map[string]themePreset // JSON-encoded into the settings page script
-	FontUI          string
-	FontMono        string
-	FontsMono       []string // option groups for the font selects
-	FontsSans       []string
-	FontsSerif      []string
-	FontStacks      map[string]string // JSON-encoded for the live font preview
-	Skin            string
-	SkinNames       []string
-	SkinPalettes    map[string]string // skin -> default palette, JSON-encoded to move the selection on change
-	HelpDrifted     bool
-	AppearanceBase  string             // the saved appearance an appearance draft is made over
-	UserGitAuthor   string             // current user's per-user git author override
-	WikiConfigPath  string             // repository-relative .wiki.yaml path
-	WikiLanding     string             // where "/" redirects to
-	WikiSiteName    string             // title shared by every clone of the wiki
-	Tokens          []TokenView        // current user's personal access tokens
-	TokenNamespaces []string           // selectable namespace names for new tokens
-	NewToken        string             // freshly minted token value, shown exactly once
-	TokenError      string             // token create/revoke validation error
-	HasEnvOverrides bool               // any field currently sourced from an env var; shows the "export to file" action
-	Users           []auth.UserSummary // every user, for the users tab
-	AllScopes       []string           // the user scope checkbox options: "read", "write", "admin"
-	TokenScopes     []string           // the new token scope options: the scopes the user holds, plus preferences
-	CurrentUser     string             // name of the logged-in user, so the users tab can block self-lockout
-	UserError       string             // create/scope-update validation error
+	UsesPassword          bool
+	Fields                map[string]FieldState
+	ConfigPath            string
+	Flash                 string // success message after a save
+	Error                 string // validation error
+	MaxUploadBytes        int64
+	SyncPollMs            int
+	SyncMode              string
+	Palette               string
+	PaletteNames          []string
+	Palettes              map[string]themePreset // JSON-encoded into the settings page script
+	FontUI                string
+	FontMono              string
+	FontsMono             []string // option groups for the font selects
+	FontsSans             []string
+	FontsSerif            []string
+	FontStacks            map[string]string // JSON-encoded for the live font preview
+	Skin                  string
+	SkinNames             []string
+	SkinPalettes          map[string]string // skin -> default palette, JSON-encoded to move the selection on change
+	HelpDrifted           bool
+	AppearanceBase        string                 // the saved appearance an appearance draft is made over
+	UserGitAuthor         string                 // current user's per-user git author override
+	WikiConfigPath        string                 // repository-relative .wiki.yaml path
+	WikiLanding           string                 // where "/" redirects to
+	WikiSiteName          string                 // title shared by every clone of the wiki
+	Tokens                []TokenView            // current user's personal access tokens
+	TokenNamespaces       []string               // selectable namespace names for new tokens
+	TokenNamespaceOptions []TokenNamespaceOption // selectable namespaces with write capability
+	AllNamespaces         []string               // all repository namespaces, for the admin users tab
+	NewToken              string                 // freshly minted token value, shown exactly once
+	TokenError            string                 // token create/revoke validation error
+	HasEnvOverrides       bool                   // any field currently sourced from an env var; shows the "export to file" action
+	Users                 []auth.UserSummary     // every user, for the users tab
+	AllScopes             []string               // the user scope checkbox options: "read", "write", "admin"
+	TokenScopes           []string               // the new token scope options: the scopes the user holds, plus preferences
+	CurrentUser           string                 // name of the logged-in user, so the users tab can block self-lockout
+	UserError             string                 // create/scope-update validation error
 	// Legacy attachments a migration would move, and the gone namespaces
 	// whose old attachments it leaves.
 	LegacyAttachments         []api.LegacyAttachmentNamespace
@@ -223,8 +247,13 @@ func (app *App) settingsData(r *http.Request) SettingsData {
 	sd.TokenScopes = slices.Insert(sd.TokenScopes, min(2, len(sd.TokenScopes)), string(auth.ScopePreferences))
 	sd.CurrentUser = user
 	sd.UsesPassword = app.Auth.UsesPassword(user)
+	sd.AllNamespaces = app.Namespaces().Names()
 	for _, summary := range app.apiClient().ListNamespaces(r.Context()) {
 		sd.TokenNamespaces = append(sd.TokenNamespaces, summary.Name)
+		sd.TokenNamespaceOptions = append(sd.TokenNamespaceOptions, TokenNamespaceOption{
+			Name:     summary.Name,
+			CanWrite: app.apiClient().CanWriteNamespace(r.Context(), summary.Name),
+		})
 	}
 	for _, t := range app.Auth.TokensFor(user) {
 		expires := i18n.T("web.settings.expires_never")
@@ -239,6 +268,17 @@ func (app *App) settingsData(r *http.Request) SettingsData {
 		namespaceLabel := i18n.T("web.settings.namespaces_all")
 		if isAdmin {
 			namespaceLabel = i18n.T("web.settings.namespaces_administrator")
+		} else if len(t.NamespaceGrants) > 0 {
+			parts := make([]string, 0, len(t.NamespaceGrants))
+			names := make([]string, 0, len(t.NamespaceGrants))
+			for ns := range t.NamespaceGrants {
+				names = append(names, ns)
+			}
+			slices.Sort(names)
+			for _, ns := range names {
+				parts = append(parts, fmt.Sprintf("%s (%s)", ns, t.NamespaceGrants[ns]))
+			}
+			namespaceLabel = strings.Join(parts, ", ")
 		} else if len(t.Namespaces) > 0 {
 			namespaceLabel = i18n.T("web.settings.namespaces_only", "Names", strings.Join(t.Namespaces, ", "))
 		}
@@ -340,12 +380,65 @@ func (app *App) handleAdminGet(w http.ResponseWriter, r *http.Request) {
 	app.renderSettings(w, r, sd, "admin")
 }
 
+func (app *App) namespaceVisibilityLabel(name string, cfg wiki.NamespaceConfig, isAdmin bool) (string, string) {
+	policy := app.Auth.NamespacePolicy(name)
+	if cfg.Public {
+		return i18n.T("namespaces.visibility_public"), policy.Owner
+	}
+	if policy.Access == auth.NamespaceAccessAllUsers {
+		if policy.Role == auth.NamespaceRoleWrite {
+			return i18n.T("namespaces.visibility_all_users_write"), policy.Owner
+		}
+		return i18n.T("namespaces.visibility_all_users_read"), policy.Owner
+	}
+	if policy.Owner != "" {
+		if isAdmin {
+			return i18n.T("namespaces.visibility_personal_owner", "Owner", policy.Owner), policy.Owner
+		}
+		return i18n.T("namespaces.visibility_personal"), policy.Owner
+	}
+	return i18n.T("namespaces.visibility_specific"), ""
+}
+
+func (app *App) nonAdminUsers() []auth.UserSummary {
+	var out []auth.UserSummary
+	for _, u := range app.Auth.Users() {
+		if !u.Has[string(auth.ScopeAdmin)] {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
 func (app *App) namespaceManagementData(r *http.Request, name, errMsg string) NamespaceManagementData {
 	user := app.currentUser(r)
+	canSettings := app.apiClient().HasScope(r.Context(), api.ScopeAdmin)
+	canViewSettings := app.apiClient().CanViewSettings(r.Context())
+	canCreate := app.apiClient().CanCreateNamespace(r.Context())
+	summaries := app.apiClient().ListNamespaces(r.Context())
+	rows := make([]NamespaceRow, 0, len(summaries))
+	for _, summary := range summaries {
+		canManage := app.apiClient().CanManageNamespace(r.Context(), summary.Name)
+		if !canViewSettings && !canManage {
+			continue
+		}
+		visLabel, owner := app.namespaceVisibilityLabel(summary.Name, summary.Config, canViewSettings)
+		rows = append(rows, NamespaceRow{
+			NamespaceSummary: summary,
+			VisibilityLabel:  visLabel,
+			CanManage:        canManage,
+			Owner:            owner,
+		})
+	}
 	data := NamespaceManagementData{
 		CanWrite:     app.apiClient().HasScope(r.Context(), api.ScopeWrite),
-		CanSettings:  app.apiClient().HasScope(r.Context(), api.ScopeAdmin),
-		Rows:         app.apiClient().ListNamespaces(r.Context()),
+		CanSettings:  canSettings,
+		CanCreate:    canCreate,
+		CanEdit:      canSettings || canCreate,
+		IsPersonal:   !canViewSettings,
+		Rows:         rows,
+		Visibility:   "specific",
+		AllUsersRole: string(auth.NamespaceRoleRead),
 		WidgetGroups: widgetSlotGroups(),
 		SlugPresets:  slugPresetViews(user),
 		SkinNames:    skinNames,
@@ -356,11 +449,26 @@ func (app *App) namespaceManagementData(r *http.Request, name, errMsg string) Na
 		Now:          time.Now(),
 		Error:        errMsg,
 	}
+	if canViewSettings {
+		data.NonAdminUsers = app.nonAdminUsers()
+	}
 	for _, entry := range namespaceListEntries(app.Namespaces(), user) {
-		if entry.Name == name && auth.TokenAllowsNamespace(r.Context(), entry.Name) {
+		if entry.Name == name && (app.apiClient().CanManageNamespace(r.Context(), entry.Name) || canViewSettings) {
 			if detail, err := app.apiClient().ReadNamespace(r.Context(), entry.Name); err == nil {
 				entry.Hash = detail.Hash
 				data.FileCount = detail.Files
+				data.Owner = detail.Policy.Owner
+				data.UserGrants = detail.UserGrants
+				if detail.Config.Public {
+					data.Visibility = "public"
+				} else if detail.Policy.Access == auth.NamespaceAccessAllUsers {
+					data.Visibility = "all_users"
+					if detail.Policy.Role != "" {
+						data.AllUsersRole = string(detail.Policy.Role)
+					}
+				} else {
+					data.Visibility = "specific"
+				}
 			}
 			data.Images, data.ImageMissing = app.previewImageOptions(r, entry.Name, entry.Image)
 			data.Form = entry
@@ -502,7 +610,19 @@ func namespaceTreeEditor(titles map[string]string, namespace, index string, tree
 }
 
 func (app *App) handleNamespacesGet(w http.ResponseWriter, r *http.Request) {
+	if !app.apiClient().CanViewNamespacesSettings(r.Context()) && !app.apiClient().CanViewSettings(r.Context()) {
+		app.tokenNamespaceDenied(w, r)
+		return
+	}
 	data := app.namespaceManagementData(r, "", "")
+	hasManaged := false
+	for _, row := range data.Rows {
+		if row.CanManage {
+			hasManaged = true
+			break
+		}
+	}
+	data.CanEdit = data.CanSettings || data.CanCreate || hasManaged
 	if r.URL.Query().Get("saved") == "1" {
 		data.Flash = i18n.T("web.settings.flash_namespace_saved")
 	}
@@ -510,7 +630,12 @@ func (app *App) handleNamespacesGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *App) handleNamespaceNewGet(w http.ResponseWriter, r *http.Request) {
+	if !app.apiClient().CanCreateNamespace(r.Context()) && !app.apiClient().CanViewSettings(r.Context()) {
+		app.tokenNamespaceDenied(w, r)
+		return
+	}
 	data := app.namespaceManagementData(r, "", "")
+	data.CanEdit = app.apiClient().CanCreateNamespace(r.Context())
 	data.Form = NamespaceListEntry{Template: wiki.DefaultNewPageTemplate, SlugPreset: presentation.SlugPresets[0].Key}
 	data.Section = "general"
 	app.render(w, r, http.StatusOK, "namespace-edit", TemplateData{Authed: true, Title: i18n.T("web.settings.title_new_namespace"), StatusMode: "settings", NamespaceManagement: &data})
@@ -518,15 +643,22 @@ func (app *App) handleNamespaceNewGet(w http.ResponseWriter, r *http.Request) {
 
 func (app *App) handleNamespaceEditGet(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	if !app.requireTokenNamespace(w, r, name) {
-		return
-	}
 	if !wiki.ValidNamespaceName(name) {
 		app.notFound(w, r)
 		return
 	}
+	canManage := app.apiClient().CanManageNamespace(r.Context(), name)
+	canViewSettings := app.apiClient().CanViewSettings(r.Context())
+	if !canManage && !canViewSettings {
+		app.tokenNamespaceDenied(w, r)
+		return
+	}
 	section, ok := namespaceSectionByKey(r.PathValue("section"))
 	if !ok || r.PathValue("section") == "general" {
+		app.notFound(w, r)
+		return
+	}
+	if !canViewSettings && section.Key != "general" && section.Key != "widgets" {
 		app.notFound(w, r)
 		return
 	}
@@ -535,8 +667,9 @@ func (app *App) handleNamespaceEditGet(w http.ResponseWriter, r *http.Request) {
 		app.notFound(w, r)
 		return
 	}
+	data.CanEdit = canManage
 	data.Section = section.Key
-	data.Sections = localizedNamespaceSections()
+	data.Sections = localizedNamespaceSections(canViewSettings)
 	if r.URL.Query().Get("saved") == "1" {
 		data.Flash = i18n.T("web.settings.flash_namespace_saved")
 	}
@@ -551,6 +684,7 @@ type namespaceSection struct {
 
 var namespaceSections = []namespaceSection{
 	{"general", "web.settings.namespace_section.general", ""},
+	{"access", "web.settings.namespace_section.access", "/access"},
 	{"published", "web.settings.namespace_section.published", "/published"},
 	{"static-site", "web.settings.namespace_section.static_site", "/static-site"},
 	{"widgets", "web.settings.namespace_section.widgets", "/widgets"},
@@ -570,11 +704,14 @@ func namespaceSectionByKey(key string) (namespaceSection, bool) {
 }
 
 // localizedNamespaceSections returns the editor pages with their labels translated for this request.
-func localizedNamespaceSections() []namespaceSection {
-	sections := make([]namespaceSection, len(namespaceSections))
-	for i, s := range namespaceSections {
+func localizedNamespaceSections(includeAdmin bool) []namespaceSection {
+	sections := make([]namespaceSection, 0, len(namespaceSections))
+	for _, s := range namespaceSections {
+		if !includeAdmin && s.Key != "general" && s.Key != "widgets" {
+			continue
+		}
 		s.Label = i18n.T(s.Label)
-		sections[i] = s
+		sections = append(sections, s)
 	}
 	return sections
 }

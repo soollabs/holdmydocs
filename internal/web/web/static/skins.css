@@ -521,6 +521,10 @@
 	--brand-cursor: "";
 }
 
+:root:is([data-skin="journal"], [data-skin="bare"]) .settings-section {
+	padding-inline: 0;
+}
+
 :root:is([data-skin="journal"], [data-skin="bare"]) .settings-section legend {
 	padding-inline: 0;
 }

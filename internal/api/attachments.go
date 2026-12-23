@@ -51,14 +51,12 @@ type UploadGrant struct {
 // It never grants unrestricted write access: redeeming the capability only
 // uploads that one filename to that one page.
 func (a *API) IssueUploadCapability(ctx context.Context, slug, filename string) (*UploadGrant, error) {
-	if err := a.RequireScope(ctx, ScopeWrite); err != nil {
+	if err := a.requireSlugWrite(ctx, slug); err != nil {
 		return nil, err
 	}
-	if !wiki.ValidPageSlug(slug) {
-		return nil, InvalidInput("invalid page identifier", nil)
-	}
-	if !AllowSlug(ctx, slug) {
-		return nil, Forbidden("namespace access denied")
+	ns, _ := wiki.NamespaceFor(slug)
+	if err := a.requireNamespaceExists(ns); err != nil {
+		return nil, err
 	}
 	canonical, err := CanonicalAttachmentFilename(filename)
 	if err != nil {
@@ -72,10 +70,13 @@ func (a *API) IssueUploadCapability(ctx context.Context, slug, filename string) 
 	expires := time.Now().Add(UploadCapabilityTTL)
 	tokenString := fmt.Sprintf("%x", token)
 	capability := UploadCapability{Slug: slug, Filename: canonical, User: actor, Expires: expires}
-	if principal, ok := auth.TokenPrincipalFromContext(ctx); ok && principal.GrantID != "" {
-		capability.OAuthGrantID = principal.GrantID
-		capability.OAuthFamilyID = principal.FamilyID
-		capability.OAuthScopes = append([]string(nil), principal.Scopes...)
+	if principal, ok := auth.TokenPrincipalFromContext(ctx); ok {
+		capability.TokenDigest = principal.Digest
+		if principal.GrantID != "" {
+			capability.OAuthGrantID = principal.GrantID
+			capability.OAuthFamilyID = principal.FamilyID
+			capability.OAuthScopes = append([]string(nil), principal.Scopes...)
+		}
 	}
 	if err := a.addUploadCapability(tokenString, capability); err != nil {
 		return nil, Busy(err.Error())
@@ -105,11 +106,12 @@ type AttachmentUpload struct {
 // canonicalisation and atomic file/sidecar commit pipeline as capability
 // redemption. Storage and extraction rules cannot diverge between transports.
 func (a *API) UploadAttachment(ctx context.Context, in AttachmentUploadInput) (*AttachmentUpload, error) {
-	if err := a.RequireScope(ctx, ScopeWrite); err != nil {
+	if err := a.requireSlugWrite(ctx, in.Slug); err != nil {
 		return nil, err
 	}
-	if !AllowSlug(ctx, in.Slug) {
-		return nil, Forbidden("namespace access denied")
+	ns, _ := wiki.NamespaceFor(in.Slug)
+	if err := a.requireNamespaceExists(ns); err != nil {
+		return nil, err
 	}
 	actor, _ := Username(ctx)
 	return a.uploadAttachment(ctx, in, "", actor)
@@ -126,9 +128,22 @@ func (a *API) RedeemUploadCapability(ctx context.Context, token, filename string
 	if !ok || time.Now().After(capability.Expires) {
 		return nil, NotFound("upload URL not found or expired")
 	}
-	if capability.OAuthGrantID != "" &&
-		(a.uploadAuthorizer == nil ||
-			!a.uploadAuthorizer.AuthorizeUpload(ctx, capability.OAuthGrantID, capability.OAuthFamilyID, capability.User, capability.Slug, capability.OAuthScopes)) {
+	ns, _ := wiki.NamespaceFor(capability.Slug)
+	if capability.OAuthGrantID != "" {
+		if a.uploadAuthorizer == nil ||
+			!a.uploadAuthorizer.AuthorizeUpload(ctx, capability.OAuthGrantID, capability.OAuthFamilyID, capability.User, capability.Slug, capability.OAuthScopes) {
+			return nil, NotFound("upload URL not found or expired")
+		}
+	} else if capability.TokenDigest != "" && a.auth != nil {
+		if !a.auth.VerifyPATForNamespace(capability.User, capability.TokenDigest, ns, ScopeWrite, false) {
+			return nil, NotFound("upload URL not found or expired")
+		}
+	} else if a.auth != nil && capability.User != "" {
+		if !a.auth.UserCanAccessNamespace(capability.User, ns, ScopeWrite, false) {
+			return nil, NotFound("upload URL not found or expired")
+		}
+	}
+	if err := a.requireNamespaceExists(ns); err != nil {
 		return nil, NotFound("upload URL not found or expired")
 	}
 	return a.uploadAttachment(ctx, AttachmentUploadInput{
@@ -189,13 +204,10 @@ func (a *API) OpenAttachmentForRead(ctx context.Context, slug, filename string) 
 	if !wiki.ValidPageSlug(slug) {
 		return nil, NotFound("attachment not found")
 	}
-	if !AllowSlug(ctx, slug) {
-		return nil, Forbidden("namespace access denied")
-	}
-	if _, ok := Username(ctx); !ok && !a.Namespaces().IsPublic(slug) {
-		return nil, NotFound("attachment not found")
-	}
 	if err := a.requirePageRead(ctx, slug); err != nil {
+		if CategoryOf(err) == CategoryNotFound {
+			return nil, NotFound("attachment not found")
+		}
 		return nil, err
 	}
 	if filepath.Base(filename) != filename {
@@ -225,7 +237,7 @@ func (a *API) ReadAttachment(ctx context.Context, slug, filename string) (string
 	if !wiki.ValidPageSlug(slug) {
 		return "", InvalidInput("invalid page identifier", nil)
 	}
-	if !AllowSlug(ctx, slug) {
+	if !a.CanReadSlug(ctx, slug) {
 		return "", Forbidden("namespace access denied")
 	}
 	if filepath.Base(filename) != filename {
@@ -335,13 +347,13 @@ type PreviewImage struct {
 // PreviewImages lists the namespace's PNG and JPEG attachments, sorted by
 // reference, for choosing the link preview image.
 func (a *API) PreviewImages(ctx context.Context, namespace string) ([]PreviewImage, error) {
-	if err := a.RequireScope(ctx, ScopeAdmin); err != nil {
-		return nil, err
-	}
 	if !wiki.ValidNamespaceName(namespace) {
 		return nil, InvalidInput("invalid namespace", nil)
 	}
-	if !AllowNamespace(ctx, namespace) {
+	if !a.CanManageNamespace(ctx, namespace) {
+		if err := a.RequireScope(ctx, ScopeAdmin); err != nil {
+			return nil, err
+		}
 		return nil, Forbidden("namespace access denied")
 	}
 	if a.store == nil {

@@ -211,6 +211,9 @@ func TestCreateTokenCannotWidenAccess(t *testing.T) {
 	if err := authn.AddUserWithScopes("writer", "test-password-long", []string{"read", "write"}); err != nil {
 		t.Fatal(err)
 	}
+	if err := authn.GrantUserNamespace("writer", "notes", auth.NamespaceRoleWrite); err != nil {
+		t.Fatal(err)
+	}
 	reader := auth.WithTokenPrincipal(context.Background(), auth.TokenPrincipal{User: "reader", Scopes: []string{"read", "preferences"}})
 	if _, err := a.CreateToken(reader, "admin", time.Time{}, []string{"admin"}, nil); err == nil {
 		t.Error("a read-only user created a token with the settings scope")

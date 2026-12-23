@@ -31,8 +31,12 @@ func (s *Server) requireScope(ctx context.Context, scope api.Scope) error {
 }
 
 // requireNamespace rejects a namespace outside the caller's namespace access.
-func (s *Server) requireNamespace(ctx context.Context, namespace string) error {
-	if api.AllowNamespace(ctx, namespace) {
+func (s *Server) requireNamespace(ctx context.Context, namespace string, need api.Scope) error {
+	allowed := s.api.CanReadNamespace(ctx, namespace)
+	if need == api.ScopeWrite {
+		allowed = s.api.CanWriteNamespace(ctx, namespace)
+	}
+	if allowed {
 		return nil
 	}
 	if principal, ok := auth.TokenPrincipalFromContext(ctx); ok && principal.GrantID != "" {
@@ -42,8 +46,12 @@ func (s *Server) requireNamespace(ctx context.Context, namespace string) error {
 }
 
 // requireSlug rejects a page outside the caller's namespace access.
-func (s *Server) requireSlug(ctx context.Context, slug string) error {
-	if api.AllowSlug(ctx, slug) {
+func (s *Server) requireSlug(ctx context.Context, slug string, need api.Scope) error {
+	allowed := s.api.CanReadSlug(ctx, slug)
+	if need == api.ScopeWrite {
+		allowed = s.api.CanWriteSlug(ctx, slug)
+	}
+	if allowed {
 		return nil
 	}
 	if principal, ok := auth.TokenPrincipalFromContext(ctx); ok && principal.GrantID != "" {

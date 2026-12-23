@@ -65,7 +65,7 @@ func (a *API) RecentChanges(ctx context.Context, limit int) ([]Commit, error) {
 	}
 	out := make([]Commit, 0, len(commits))
 	for _, commit := range commits {
-		if !commitAllowed(ctx, commit.Files) {
+		if !a.commitAllowed(ctx, commit.Files) {
 			continue
 		}
 		out = append(out, Commit{
@@ -82,7 +82,10 @@ func (a *API) PageHistory(ctx context.Context, slug string) ([]Revision, error) 
 	if err := a.RequireScope(ctx, ScopeRead); err != nil {
 		return nil, err
 	}
-	if !AllowSlug(ctx, slug) {
+	if !wiki.ValidPageSlug(slug) {
+		return nil, InvalidInput("invalid page identifier", nil)
+	}
+	if !a.CanReadSlug(ctx, slug) {
 		return nil, Forbidden("namespace access denied")
 	}
 	history, err := a.store.History(wiki.PageFile(slug))
@@ -95,7 +98,7 @@ func (a *API) PageHistory(ctx context.Context, slug string) ([]Revision, error) 
 	}
 	revisions := make([]Revision, 0, len(history))
 	for _, commit := range history {
-		if !commitAllowed(ctx, []string{commit.Path}) {
+		if !a.commitAllowed(ctx, []string{commit.Path}) {
 			continue
 		}
 		revisions = append(revisions, Revision{
@@ -111,7 +114,10 @@ func (a *API) RevisionPage(ctx context.Context, slug, hash string) (*RevisionPag
 	if err := a.RequireScope(ctx, ScopeRead); err != nil {
 		return nil, err
 	}
-	if !AllowSlug(ctx, slug) {
+	if !wiki.ValidPageSlug(slug) {
+		return nil, InvalidInput("invalid page identifier", nil)
+	}
+	if !a.CanReadSlug(ctx, slug) {
 		return nil, Forbidden("namespace access denied")
 	}
 	commit, err := a.revisionCommit(ctx, slug, hash)
@@ -134,7 +140,7 @@ func (a *API) revisionCommit(ctx context.Context, slug, hash string) (store.Comm
 		return store.CommitInfo{}, Unavailable("reading page history", err)
 	}
 	for _, commit := range history {
-		if commit.Hash == hash && commitAllowed(ctx, []string{commit.Path}) {
+		if commit.Hash == hash && a.commitAllowed(ctx, []string{commit.Path}) {
 			return commit, nil
 		}
 	}
@@ -145,13 +151,13 @@ func (a *API) revisionCommit(ctx context.Context, slug, hash string) (store.Comm
 // caller's namespace access. Page files resolve to their page's namespace and
 // attachment files to their owning page's namespace; configuration, hidden and
 // otherwise unrecognised paths are never exposed.
-func commitAllowed(ctx context.Context, files []string) bool {
+func (a *API) commitAllowed(ctx context.Context, files []string) bool {
 	if len(files) == 0 {
 		return false
 	}
 	for _, path := range files {
 		namespace, ok := commitPathNamespace(path)
-		if !ok || !AllowNamespace(ctx, namespace) {
+		if !ok || !a.CanReadNamespace(ctx, namespace) {
 			return false
 		}
 	}
@@ -177,15 +183,26 @@ func commitPathNamespace(path string) (string, bool) {
 }
 
 // PageDiff returns the unified diff between two committed revisions of an
-// accessible page.
+// accessible page. Both revisions must belong to the page's accessible history.
 func (a *API) PageDiff(ctx context.Context, slug, fromHash, toHash string) (string, error) {
 	if err := a.RequireScope(ctx, ScopeRead); err != nil {
 		return "", err
 	}
-	if !AllowSlug(ctx, slug) {
+	if !wiki.ValidPageSlug(slug) {
+		return "", InvalidInput("invalid page identifier", nil)
+	}
+	if !a.CanReadSlug(ctx, slug) {
 		return "", Forbidden("namespace access denied")
 	}
-	diff, err := a.store.Diff(wiki.PageFile(slug), fromHash, toHash)
+	fromCommit, err := a.revisionCommit(ctx, slug, fromHash)
+	if err != nil {
+		return "", err
+	}
+	toCommit, err := a.revisionCommit(ctx, slug, toHash)
+	if err != nil {
+		return "", err
+	}
+	diff, err := a.store.DiffPaths(fromCommit.Path, fromHash, toCommit.Path, toHash)
 	if err != nil {
 		return "", Unavailable("diffing page revisions", err)
 	}

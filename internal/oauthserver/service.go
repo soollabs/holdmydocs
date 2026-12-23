@@ -25,14 +25,15 @@ const (
 type trustedContextKey string
 
 const (
-	trustedGrantIDKey       trustedContextKey = "oauth-grant-id"
-	trustedFamilyIDKey      trustedContextKey = "oauth-family-id"
-	trustedIssuerKey        trustedContextKey = "oauth-issuer"
-	trustedResourceKey      trustedContextKey = "oauth-resource"
-	trustedNamespaceModeKey trustedContextKey = "oauth-namespace-mode"
-	trustedNamespacesKey    trustedContextKey = "oauth-namespaces"
-	trustedRefreshGenKey    trustedContextKey = "oauth-refresh-generation"
-	trustedScopeKey         trustedContextKey = "oauth-scope"
+	trustedGrantIDKey         trustedContextKey = "oauth-grant-id"
+	trustedFamilyIDKey        trustedContextKey = "oauth-family-id"
+	trustedIssuerKey          trustedContextKey = "oauth-issuer"
+	trustedResourceKey        trustedContextKey = "oauth-resource"
+	trustedNamespaceModeKey   trustedContextKey = "oauth-namespace-mode"
+	trustedNamespacesKey      trustedContextKey = "oauth-namespaces"
+	trustedNamespaceGrantsKey trustedContextKey = "oauth-namespace-grants"
+	trustedRefreshGenKey      trustedContextKey = "oauth-refresh-generation"
+	trustedScopeKey           trustedContextKey = "oauth-scope"
 )
 
 // Service is the configured MCP OAuth implementation. It owns protocol state
@@ -127,6 +128,9 @@ func NewService(opts ServerOptions, store *Store, authn *auth.Auth) (*Service, e
 		copyTrusted(trustedRefreshGenKey, "hmd_refresh_generation")
 		if namespaces, ok := ctx.Value(trustedNamespacesKey).([]string); ok {
 			values["hmd_namespaces"] = append([]string(nil), namespaces...)
+		}
+		if grants, ok := ctx.Value(trustedNamespaceGrantsKey).(map[string]auth.NamespaceRole); ok && len(grants) > 0 {
+			values["hmd_namespace_grants"] = encodeNamespaceGrants(grants)
 		}
 		if scope, ok := ctx.Value(trustedScopeKey).(string); ok && scope != "" {
 			token.SetScope(scope)

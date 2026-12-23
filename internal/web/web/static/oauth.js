@@ -21,6 +21,16 @@
       const all = mode && mode.value === 'all';
       list.hidden = all;
       list.querySelectorAll('input').forEach(input => { input.disabled = admin || all; });
+      const roleSelects = Array.from(list.querySelectorAll('select[data-namespace-role]')).filter(el => el && el.dataset && el.dataset.namespaceRole);
+      if (roleSelects.length) {
+        const hasWrite = !!form.querySelector('input[name="scope"][value="write"]:checked');
+        const checkedNames = new Set(Array.from(list.querySelectorAll('input[name="namespace"]:checked')).map(el => el.value));
+        roleSelects.forEach(sel => {
+          const inactive = admin || all || !hasWrite || !checkedNames.has(sel.dataset.namespaceRole);
+          sel.disabled = inactive;
+          if (sel.classList) sel.classList.toggle('is-inactive', inactive);
+        });
+      }
       const selected = !!form.querySelector('input[name="namespace"]:checked');
       const message = !hasScope ? window.hmdT('js.oauth.choose_action')
         : !admin && !all && !selected ? window.hmdT('js.oauth.choose_namespace') : '';

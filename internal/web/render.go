@@ -104,131 +104,132 @@ type HistoryEntry struct {
 }
 
 type TemplateData struct {
-	ExportLinks             []wiki.ExportLink
-	ExportTopbarLinks       []wiki.ExportLink
-	ExportIcons             bool
-	ExportMainBaseURL       string
-	ExportPreview           bool
-	PreviousPage            *pageLink
-	NextPage                *pageLink
-	SiteName                string
-	AssetPath               string // static asset prefix; /_/static/ in the live app
-	NamespaceHome           string // static namespace index link; empty uses the live route
-	Static                  bool
-	Authed                  bool
-	Title                   string
-	Description             string       // meta description on public and exported pages
-	Preview                 *linkPreview // Open Graph tags; nil where the public URL is unknown
-	Slug                    string
-	Content                 template.HTML
-	Body                    string
-	BaseHash                string
-	Backlinks               []wiki.BacklinkEntry
-	TagsInput               string
-	PageTags                []TagChip
-	AllTags                 []wiki.TagCount
-	SidebarTags             []wiki.TagCount // the most used tags, for the sidebar widget
-	MoreTags                int             // tags left out of SidebarTags
-	TagName                 string
-	TagPages                []wiki.BacklinkEntry
-	SyncState               string
-	Error                   string
-	Query                   string
-	SearchResults           []SearchResult
-	AttachmentResults       []AttachmentResult
-	AttachmentSearchEnabled bool
-	HistoryEntries          []HistoryEntry
-	RevHash                 string
-	OldVersionDate          string
-	TotalHistory            int
-	MermaidNeeded           bool
-	RevisionCount           int
-	HeadAuthor              string
-	HeadWhen                string // relative, e.g. "3 hours ago"
-	Username                string
-	UnsavedAppearance       bool   // this browser holds an appearance draft that is not saved
-	StatusMode              string // view|edit|search|log, drives the statusline mode block
-	StatusContext           string // right-aligned context: revision count / word counts
-	Version                 string // shown on login intro
-	OIDCEnabled             bool   // show the SSO button on the login page
-	OIDCButtonText          string // SSO button label
-	OIDCLocalLogin          bool   // show the password form alongside SSO
-	OIDCIcon                bool   // show the icon (served at /auth/oidc/icon) on the SSO button
-	OAuthContinue           string // opaque, server-side OAuth login continuation handle
-	OAuthEnabled            bool
-	SettingsSection         string // highlights the current page in the shared settings navigation; empty hides it
-	WikiWide                bool   // a screen outside any namespace (tags, search, hidden, health): the sidebar keeps only widgets that span the whole wiki
-	SettingsPanel           string // URL-addressable account or system panel
-	SettingsLabel           string // current section shown by the mobile selector
-	SettingsHeading         string // page heading: the schema section title, or the lower-case label
-	SettingsSubpage         string // namespace editor or export step in breadcrumbs
-	SearchElapsed           string // search timing, e.g. "3ms"
-	SearchHits              int    // match count, for search stats
-	AttachmentHits          int    // attachment match count, for search stats
-	SyncPollMs              int    // injected as a JS global for sync polling
-	SyncMode                string
-	BlobHash                string // current page blob hash, for client-side change detection
-	IndexWarning            string // post-commit indexing note, e.g. after a save whose index refresh failed
-	ThemeStyle              template.CSS
-	CSRFToken               string
-	CSPNonce                string
-	Skin                    string // structural skin name; empty = default, only ever a known skinNames entry
-	Settings                *SettingsData
-	SetupHomePreview        template.HTML
-	SetupHelpPreview        template.HTML
-	NeedsSetup              bool
-	NeedsWikiSetup          bool
-	NeedsNamespaceSetup     bool
-	NeedsHelpSetup          bool
-	HelpFileExists          bool
-	SetupNamespace          string   // new-namespace name the setup form suggests
-	SetupNamespaces         []string // existing namespaces offered as the landing choice
-	OAuthPrompt             *oauthserver.AuthorizationPrompt
-	OAuthConnections        []oauthserver.Connection
-	OAuthClients            []oauthserver.ClientSummary
-	OAuthCreatedClient      *oauthserver.ProvisionedClient
-	OAuthClientForm         url.Values
-	OAuthClientRead         bool
-	OAuthClientWrite        bool
-	OAuthDisabledClients    int
-	OAuthRedirect           string
-	SetupSiteName           string // portable site-name default for first setup
-	RoutePrefix             string
-	IsHidden                bool
-	IsNamespaceIndex        bool
-	CanWrite                bool
-	ReadOnly                bool
-	CanSettings             bool
-	CanViewSettings         bool             // settings pages are listed and shown; without CanSettings they are view-only
-	CanSaveOwnSettings      bool             // the user can save their own appearance, git author and tokens
-	SettingsViewOnly        bool             // the settings page is shown, but nothing on it can be saved
-	PendingRestart          []pendingSetting // saved settings waiting for a restart; admins only
-	PendingRestartKey       string           // dismissal key; changes when the pending settings do, so the banner returns
-	LegacyAttachments       bool             // attachments in the old top-level layout wait to be moved or deleted; admins only
-	HelpDrifted             bool             // .help.md differs from the built-in text; admins only
-	BootstrapEnv            []string
-	BootstrapEnvNames       string
-	UsesPassword            bool
-	SyncFailed              bool // the last git sync failed; admins only
-	IndexFailures           int  // pages the search index could not be updated for; admins only
-	CanEdit                 bool
-	NewPageHref             string
-	NamespaceNames          []string // editor path field: namespaces a move may target
-	NamespaceManagement     *NamespaceManagementData
-	Namespace               string // namespace index page: the namespace being listed
-	NamespacePublic         bool
-	NamespaceTitle          string        // public top bar title; falls back to Namespace if empty
-	PageTree                template.HTML // namespace index page: TagPages as a folder tree, see renderLiveTree
-	RecentCommits           []LogEntry    // sidebar LOG section: last commits for the current page
-	HealthMissing           int
-	HealthOrphans           int
-	SyncAge                 string // relative age of the last successful sync, e.g. "12 seconds ago"
-	SyncLastUnix            int64  // raw timestamp for the client-side sync-age ticker
-	SidebarWidgets          []*widget
-	RailWidgets             []*widget
-	PageHeadWidgets         []*widget
-	PageFootWidgets         []*widget
-	StatusVariant           string // skin.Status: full | write | quiet
+	ExportLinks               []wiki.ExportLink
+	ExportTopbarLinks         []wiki.ExportLink
+	ExportIcons               bool
+	ExportMainBaseURL         string
+	ExportPreview             bool
+	PreviousPage              *pageLink
+	NextPage                  *pageLink
+	SiteName                  string
+	AssetPath                 string // static asset prefix; /_/static/ in the live app
+	NamespaceHome             string // static namespace index link; empty uses the live route
+	Static                    bool
+	Authed                    bool
+	Title                     string
+	Description               string       // meta description on public and exported pages
+	Preview                   *linkPreview // Open Graph tags; nil where the public URL is unknown
+	Slug                      string
+	Content                   template.HTML
+	Body                      string
+	BaseHash                  string
+	Backlinks                 []wiki.BacklinkEntry
+	TagsInput                 string
+	PageTags                  []TagChip
+	AllTags                   []wiki.TagCount
+	SidebarTags               []wiki.TagCount // the most used tags, for the sidebar widget
+	MoreTags                  int             // tags left out of SidebarTags
+	TagName                   string
+	TagPages                  []wiki.BacklinkEntry
+	SyncState                 string
+	Error                     string
+	Query                     string
+	SearchResults             []SearchResult
+	AttachmentResults         []AttachmentResult
+	AttachmentSearchEnabled   bool
+	HistoryEntries            []HistoryEntry
+	RevHash                   string
+	OldVersionDate            string
+	TotalHistory              int
+	MermaidNeeded             bool
+	RevisionCount             int
+	HeadAuthor                string
+	HeadWhen                  string // relative, e.g. "3 hours ago"
+	Username                  string
+	UnsavedAppearance         bool   // this browser holds an appearance draft that is not saved
+	StatusMode                string // view|edit|search|log, drives the statusline mode block
+	StatusContext             string // right-aligned context: revision count / word counts
+	Version                   string // shown on login intro
+	OIDCEnabled               bool   // show the SSO button on the login page
+	OIDCButtonText            string // SSO button label
+	OIDCLocalLogin            bool   // show the password form alongside SSO
+	OIDCIcon                  bool   // show the icon (served at /auth/oidc/icon) on the SSO button
+	OAuthContinue             string // opaque, server-side OAuth login continuation handle
+	OAuthEnabled              bool
+	SettingsSection           string // highlights the current page in the shared settings navigation; empty hides it
+	WikiWide                  bool   // a screen outside any namespace (tags, search, hidden, health): the sidebar keeps only widgets that span the whole wiki
+	SettingsPanel             string // URL-addressable account or system panel
+	SettingsLabel             string // current section shown by the mobile selector
+	SettingsHeading           string // page heading: the schema section title, or the lower-case label
+	SettingsSubpage           string // namespace editor or export step in breadcrumbs
+	SearchElapsed             string // search timing, e.g. "3ms"
+	SearchHits                int    // match count, for search stats
+	AttachmentHits            int    // attachment match count, for search stats
+	SyncPollMs                int    // injected as a JS global for sync polling
+	SyncMode                  string
+	BlobHash                  string // current page blob hash, for client-side change detection
+	IndexWarning              string // post-commit indexing note, e.g. after a save whose index refresh failed
+	ThemeStyle                template.CSS
+	CSRFToken                 string
+	CSPNonce                  string
+	Skin                      string // structural skin name; empty = default, only ever a known skinNames entry
+	Settings                  *SettingsData
+	SetupHomePreview          template.HTML
+	SetupHelpPreview          template.HTML
+	NeedsSetup                bool
+	NeedsWikiSetup            bool
+	NeedsNamespaceSetup       bool
+	NeedsHelpSetup            bool
+	HelpFileExists            bool
+	SetupNamespace            string   // new-namespace name the setup form suggests
+	SetupNamespaces           []string // existing namespaces offered as the landing choice
+	OAuthPrompt               *oauthserver.AuthorizationPrompt
+	OAuthConnections          []oauthserver.Connection
+	OAuthClients              []oauthserver.ClientSummary
+	OAuthCreatedClient        *oauthserver.ProvisionedClient
+	OAuthClientForm           url.Values
+	OAuthClientRead           bool
+	OAuthClientWrite          bool
+	OAuthDisabledClients      int
+	OAuthRedirect             string
+	SetupSiteName             string // portable site-name default for first setup
+	RoutePrefix               string
+	IsHidden                  bool
+	IsNamespaceIndex          bool
+	CanWrite                  bool
+	ReadOnly                  bool
+	CanSettings               bool
+	CanViewSettings           bool             // settings pages are listed and shown; without CanSettings they are view-only
+	CanViewNamespacesSettings bool             // non-admin user can create or manage personal namespaces
+	CanSaveOwnSettings        bool             // the user can save their own appearance, git author and tokens
+	SettingsViewOnly          bool             // the settings page is shown, but nothing on it can be saved
+	PendingRestart            []pendingSetting // saved settings waiting for a restart; admins only
+	PendingRestartKey         string           // dismissal key; changes when the pending settings do, so the banner returns
+	LegacyAttachments         bool             // attachments in the old top-level layout wait to be moved or deleted; admins only
+	HelpDrifted               bool             // .help.md differs from the built-in text; admins only
+	BootstrapEnv              []string
+	BootstrapEnvNames         string
+	UsesPassword              bool
+	SyncFailed                bool // the last git sync failed; admins only
+	IndexFailures             int  // pages the search index could not be updated for; admins only
+	CanEdit                   bool
+	NewPageHref               string
+	NamespaceNames            []string // editor path field: namespaces a move may target
+	NamespaceManagement       *NamespaceManagementData
+	Namespace                 string // namespace index page: the namespace being listed
+	NamespacePublic           bool
+	NamespaceTitle            string        // public top bar title; falls back to Namespace if empty
+	PageTree                  template.HTML // namespace index page: TagPages as a folder tree, see renderLiveTree
+	RecentCommits             []LogEntry    // sidebar LOG section: last commits for the current page
+	HealthMissing             int
+	HealthOrphans             int
+	SyncAge                   string // relative age of the last successful sync, e.g. "12 seconds ago"
+	SyncLastUnix              int64  // raw timestamp for the client-side sync-age ticker
+	SidebarWidgets            []*widget
+	RailWidgets               []*widget
+	PageHeadWidgets           []*widget
+	PageFootWidgets           []*widget
+	StatusVariant             string // skin.Status: full | write | quiet
 
 	// Widget data, populated in app.render only when something on the page actually reads it (see
 	// populateWidgetData).
@@ -374,6 +375,7 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 		data.CanSettings = app.apiClient().HasScope(r.Context(), api.ScopeAdmin)
 		data.UsesPassword = app.Auth.UsesPassword(app.currentUser(r))
 		data.CanViewSettings = app.apiClient().CanViewSettings(r.Context())
+		data.CanViewNamespacesSettings = app.apiClient().CanViewNamespacesSettings(r.Context())
 		data.CanSaveOwnSettings = app.apiClient().CanChangeOwnSettings(r.Context())
 		switch data.SettingsSection {
 		case "", "connections":
@@ -381,6 +383,12 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 		case "settings":
 			// Appearance is kept in this browser when it cannot be saved.
 			data.SettingsViewOnly = data.SettingsPanel != "appearance" && !data.CanSaveOwnSettings
+		case "namespaces":
+			if data.NamespaceManagement != nil {
+				data.SettingsViewOnly = !data.NamespaceManagement.CanEdit
+			} else {
+				data.SettingsViewOnly = !data.CanSettings
+			}
 		default:
 			data.SettingsViewOnly = !data.CanSettings
 		}
@@ -419,24 +427,39 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 			data.SyncFailed = state == "failed"
 			data.IndexFailures = conditions.IndexFailures()
 		}
-		data.CanEdit = app.apiClient().CanViewEditor(r.Context()) && data.StatusMode == "view" && isPageSlug(data.Slug) && !data.IsNamespaceIndex
+		if data.StatusMode == "view" && isPageSlug(data.Slug) && !data.IsNamespaceIndex {
+			if data.RoutePrefix == wiki.HiddenRoutePrefix {
+				data.CanEdit = app.apiClient().CanViewHiddenEditor(r.Context(), data.Slug)
+			} else {
+				ns, _ := wiki.NamespaceFor(data.Slug)
+				data.CanEdit = app.apiClient().CanViewEditorInNamespace(r.Context(), ns)
+			}
+		}
 		if data.CanWrite {
 			base := ""
-			if data.IsNamespaceIndex {
+			if data.IsNamespaceIndex && app.apiClient().CanWriteNamespace(r.Context(), data.Namespace) {
 				base = data.Namespace
 			} else if isPageSlug(data.Slug) {
-				base = data.Slug[:strings.LastIndex(data.Slug, "/")]
-			} else if names := app.Namespaces().Names(); len(names) > 0 {
-				base = names[0]
+				if ns, _ := wiki.NamespaceFor(data.Slug); app.apiClient().CanWriteNamespace(r.Context(), ns) {
+					base = data.Slug[:strings.LastIndex(data.Slug, "/")]
+				}
+			}
+			if base == "" {
+				for _, nsName := range app.Namespaces().Names() {
+					if app.apiClient().CanWriteNamespace(r.Context(), nsName) {
+						base = nsName
+						break
+					}
+				}
 			}
 			if base != "" {
 				data.NewPageHref = wiki.PageURL(base+"/new") + "?do=edit"
 			}
 		}
 		if data.StatusMode == "edit" {
-			for _, name := range app.Namespaces().Names() {
-				if auth.TokenAllowsSlug(r.Context(), wiki.NamespaceSlug(name, "")) {
-					data.NamespaceNames = append(data.NamespaceNames, name)
+			for _, nsName := range app.Namespaces().Names() {
+				if app.apiClient().CanWriteNamespace(r.Context(), nsName) {
+					data.NamespaceNames = append(data.NamespaceNames, nsName)
 				}
 			}
 		}
@@ -450,7 +473,7 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 		data.StatusVariant = activeSkin.Status
 		nsRegistry := app.Namespaces()
 		target, _ := wiki.NamespaceFor(data.Slug)
-		if cfg, ok := nsRegistry[target]; ok && cfg.New != nil && data.CanWrite {
+		if cfg, ok := nsRegistry[target]; ok && cfg.New != nil && app.apiClient().CanWriteNamespace(r.Context(), target) {
 			data.NewPageEnabled = true
 			data.NewNamespace = target
 		}
@@ -490,15 +513,15 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 
 		app.populateWidgetData(r.Context(), &data, activeSkin)
 		for i, v := range slices.Backward(data.NamespaceNav) {
-			if !auth.TokenAllowsNamespace(r.Context(), v.Name) {
+			if !app.apiClient().CanReadNamespace(r.Context(), v.Name) {
 				data.NamespaceNav = append(data.NamespaceNav[:i], data.NamespaceNav[i+1:]...)
 			}
 		}
-		data.PinnedPages = filterBacklinkEntries(r.Context(), data.PinnedPages)
+		data.PinnedPages = app.filterBacklinkEntries(r.Context(), data.PinnedPages)
 	}
 	// Public pages stage the tree before rendering because widget data is authenticated-only.
 	if data.SidebarTreeNS != "" {
-		entries := filterBacklinkEntries(r.Context(), data.SidebarTreeEntries)
+		entries := app.filterBacklinkEntries(r.Context(), data.SidebarTreeEntries)
 		_, currentPath := wiki.NamespaceFor(data.Slug)
 		cfg := app.Namespaces().Resolve(data.SidebarTreeNS)
 		tree := buildPageTree(entries, data.SidebarTreeNS, cfg.Index, cfg.Tree)
@@ -588,18 +611,10 @@ func (app *App) requireTokenNamespace(w http.ResponseWriter, r *http.Request, na
 	return false
 }
 
-func (app *App) requireTokenSlug(w http.ResponseWriter, r *http.Request, slug string) bool {
-	if auth.TokenAllowsSlug(r.Context(), slug) {
-		return true
-	}
-	app.tokenNamespaceDenied(w, r)
-	return false
-}
-
-func filterBacklinkEntries(ctx context.Context, entries []wiki.BacklinkEntry) []wiki.BacklinkEntry {
+func (app *App) filterBacklinkEntries(ctx context.Context, entries []wiki.BacklinkEntry) []wiki.BacklinkEntry {
 	filtered := make([]wiki.BacklinkEntry, 0, len(entries))
 	for _, entry := range entries {
-		if auth.TokenAllowsSlug(ctx, entry.Slug) {
+		if app.apiClient().CanReadSlug(ctx, entry.Slug) {
 			filtered = append(filtered, entry)
 		}
 	}
