@@ -428,3 +428,39 @@ func TestNewNamespaceIgnoresOldAccess(t *testing.T) {
 		})
 	}
 }
+
+// TestTokenLimitedToPublicNamespaceCanReadIt covers a user whose only access to
+// a namespace is that it is public.
+func TestTokenLimitedToPublicNamespaceCanReadIt(t *testing.T) {
+	a, authn := newRBACAPI(t)
+	admin := sessionCtx(t, authn, "admin")
+	for _, name := range []string{"handbook", "news"} {
+		if _, err := a.SaveNamespace(admin, SaveNamespaceInput{Name: name, Config: wiki.NamespaceConfig{Public: true}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := authn.AddUserWithPolicy("alice", "alice-password-long", []string{"read", "write"}, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := a.CreateToken(sessionCtx(t, authn, "alice"), "handbook only", time.Time{}, []string{"read", "write"}, []string{"handbook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, ok := authn.UserForBearer(raw)
+	if !ok {
+		t.Fatal("token not accepted")
+	}
+	token := auth.WithTokenPrincipal(t.Context(), principal)
+	if !a.CanReadNamespace(token, "handbook") {
+		t.Error("token cannot read the public namespace it was created for")
+	}
+	if a.CanWriteNamespace(token, "handbook") {
+		t.Error("public access let the token write")
+	}
+	if a.CanReadNamespace(token, "news") {
+		t.Error("token reads a public namespace outside its list")
+	}
+	if !authn.VerifyPATForNamespace("alice", principal.Digest, "handbook", ScopeRead, true) {
+		t.Error("VerifyPATForNamespace disagrees with CanReadNamespace")
+	}
+}

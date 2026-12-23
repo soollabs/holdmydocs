@@ -647,6 +647,5 @@ func (a *Auth) VerifyPATForNamespace(user, digest, ns string, need Scope, isPubl
 	if !principal.AllowsNamespaceFor(ns, need) {
 		return false
 	}
-	allowPublic := isPublic && !principal.Restricted()
-	return a.userCanAccessNamespaceLocked(user, ns, need, allowPublic)
+	return a.userCanAccessNamespaceLocked(user, ns, need, isPublic)
 }

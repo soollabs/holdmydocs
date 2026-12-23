@@ -115,7 +115,7 @@ func (a *API) canAccessNamespace(ctx context.Context, namespace string, need Sco
 			return false
 		}
 		if a.auth != nil {
-			allowPublic := need == ScopeRead && !principal.Restricted() && isPublic
+			allowPublic := need == ScopeRead && isPublic
 			return a.auth.UserCanAccessNamespace(principal.User, namespace, need, allowPublic)
 		}
 		return true
