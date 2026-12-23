@@ -538,9 +538,8 @@ type RenameResult struct {
 	FailedLinks  []string
 }
 
-// RenamePage retitles a page and rewrites every accessible backlink source
-// whose wiki-links pointed at it. All affected source and destination pages are
-// authorised before any write.
+// RenamePage retitles a page and rewrites the wiki-links that pointed at it in
+// every page the caller may write to.
 func (a *API) RenamePage(ctx context.Context, in RenamePageInput) (*RenameResult, error) {
 	if err := a.requireSlugWrite(ctx, in.Slug); err != nil {
 		return nil, err
@@ -583,10 +582,15 @@ func (a *API) RenamePage(ctx context.Context, in RenamePageInput) (*RenameResult
 	if newSlug != in.Slug && a.index.Exists(newSlug) {
 		return nil, Conflict("a page with that title already exists")
 	}
-	sources := a.index.Backlinks(in.Slug)
-	for _, source := range sources {
-		if !a.CanWriteSlug(ctx, source) {
-			return nil, Forbidden("namespace access denied")
+	// Links in pages the caller cannot write to are left alone. Only those the
+	// caller can read are reported, so a rename never reveals a private page.
+	var sources, failedLinks []string
+	for _, source := range a.index.Backlinks(in.Slug) {
+		switch {
+		case a.CanWriteSlug(ctx, source):
+			sources = append(sources, source)
+		case a.CanReadSlug(ctx, source):
+			failedLinks = append(failedLinks, source)
 		}
 	}
 	page := wiki.ParsePage(in.Slug, content)
@@ -613,7 +617,7 @@ func (a *API) RenamePage(ctx context.Context, in RenamePageInput) (*RenameResult
 	if newSlug != in.Slug {
 		a.removeFromIndex(in.Slug)
 	}
-	result := &RenameResult{Slug: newSlug, BlobHash: newHash, IndexWarning: a.indexPage(page, newHash)}
+	result := &RenameResult{Slug: newSlug, BlobHash: newHash, IndexWarning: a.indexPage(page, newHash), FailedLinks: failedLinks}
 	for _, src := range sources {
 		srcContent, srcHash, err := a.store.Read(wiki.PageFile(src))
 		if err != nil {

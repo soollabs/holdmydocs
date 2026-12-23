@@ -464,3 +464,44 @@ func TestTokenLimitedToPublicNamespaceCanReadIt(t *testing.T) {
 		t.Error("VerifyPATForNamespace disagrees with CanReadNamespace")
 	}
 }
+
+func TestRenameLeavesLinksInUnwritablePages(t *testing.T) {
+	a, authn := newRBACAPI(t)
+	admin := sessionCtx(t, authn, "admin")
+	for _, name := range []string{"team", "shared", "secret"} {
+		if _, err := a.SaveNamespace(admin, SaveNamespaceInput{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := authn.AddUserWithPolicy("bob", "bob-password-long", []string{"read", "write"}, false, map[string]auth.NamespaceRole{
+		"team": auth.NamespaceRoleWrite, "shared": auth.NamespaceRoleRead,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SavePage(admin, SavePageInput{Slug: "team/plan", Title: "Team Plan", Body: "plan"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, slug := range []string{"team/index", "shared/links", "secret/links"} {
+		if _, err := a.SavePage(admin, SavePageInput{Slug: slug, Title: slug, Body: "See [[Team Plan]]"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := a.RenamePage(sessionCtx(t, authn, "bob"), RenamePageInput{Slug: "team/plan", NewTitle: "Team Roadmap"})
+	if err != nil {
+		t.Fatalf("rename = %v, want nil", err)
+	}
+	if len(result.FailedLinks) != 1 || result.FailedLinks[0] != "shared/links" {
+		t.Errorf("FailedLinks = %v, want only the readable shared/links", result.FailedLinks)
+	}
+	for slug, want := range map[string]string{
+		"team/index": "[[Team Roadmap]]", "shared/links": "[[Team Plan]]", "secret/links": "[[Team Plan]]",
+	} {
+		view, err := a.ViewPage(admin, slug)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(view.Body, want) {
+			t.Errorf("%s = %q, want it to contain %s", slug, view.Body, want)
+		}
+	}
+}
