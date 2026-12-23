@@ -1429,7 +1429,8 @@ func (s cacheFirstStorage) EncodedObject(t plumbing.ObjectType, h plumbing.Hash)
 	return obj, err
 }
 
-// CommitDetail is CommitInfo plus the files the commit touched, for the MCP recent_changes tool.
+// CommitDetail is CommitInfo plus the files the commit touched, so callers can
+// filter commits by the namespaces they touch.
 type CommitDetail struct {
 	Hash    string
 	Message string
@@ -1630,7 +1631,7 @@ func (s *Store) UpdateRemote(cfg Options) error {
 // FetchResult describes what changed when a fetch+ff brought in remote commits.
 type FetchResult struct {
 	ChangedPaths []string
-	Commits      []CommitInfo
+	Commits      []CommitDetail
 }
 
 // FetchAndFF fetches from origin and fast-forwards the local branch if the remote is ahead.
@@ -1862,9 +1863,13 @@ func (s *Store) DiffPaths(pathA, hashA, pathB, hashB string) (string, error) {
 // for every changed file, which dominated fast-forward time after a large sync
 // and ran while the store write lock was held.
 func changedPaths(oldCommit, newCommit *object.Commit) ([]string, error) {
-	oldTree, err := oldCommit.Tree()
-	if err != nil {
-		return nil, err
+	var oldTree *object.Tree
+	if oldCommit != nil {
+		tree, err := oldCommit.Tree()
+		if err != nil {
+			return nil, err
+		}
+		oldTree = tree
 	}
 	newTree, err := newCommit.Tree()
 	if err != nil {
@@ -1887,6 +1892,18 @@ func changedPaths(oldCommit, newCommit *object.Commit) ([]string, error) {
 	return changed, nil
 }
 
+// commitFiles lists the files a commit changed against its first parent.
+func commitFiles(c *object.Commit) ([]string, error) {
+	if c.NumParents() == 0 {
+		return changedPaths(nil, c)
+	}
+	parent, err := c.Parent(0)
+	if err != nil {
+		return nil, err
+	}
+	return changedPaths(parent, c)
+}
+
 func (s *Store) diffCommits(oldHash, newHash plumbing.Hash) (FetchResult, error) {
 	oldCommit, err := s.repo.CommitObject(oldHash)
 	if err != nil {
@@ -1902,8 +1919,9 @@ func (s *Store) diffCommits(oldHash, newHash plumbing.Hash) (FetchResult, error)
 		return FetchResult{}, err
 	}
 
-	var commits []CommitInfo
+	var commits []CommitDetail
 	visited := make(map[plumbing.Hash]bool)
+	merged := false
 	queue := []*object.Commit{newCommit}
 	for len(queue) > 0 {
 		c := queue[0]
@@ -1912,11 +1930,28 @@ func (s *Store) diffCommits(oldHash, newHash plumbing.Hash) (FetchResult, error)
 			continue
 		}
 		visited[c.Hash] = true
-		commits = append(commits, CommitInfo{
+		// A merged branch can start before oldHash, so stop at any commit the
+		// repository already had.
+		if c.NumParents() > 1 && !merged {
+			merged = true
+			err := object.NewCommitPreorderIter(oldCommit, nil, nil).ForEach(func(known *object.Commit) error {
+				visited[known.Hash] = true
+				return nil
+			})
+			if err != nil {
+				return FetchResult{}, err
+			}
+		}
+		files, err := commitFiles(c)
+		if err != nil {
+			return FetchResult{}, err
+		}
+		commits = append(commits, CommitDetail{
 			Hash:    c.Hash.String(),
 			Message: c.Message,
 			Author:  c.Author.Name,
 			When:    c.Author.When,
+			Files:   files,
 		})
 		for i := 0; i < c.NumParents(); i++ {
 			p, err := c.Parent(i)

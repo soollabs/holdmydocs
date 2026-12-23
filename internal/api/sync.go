@@ -50,7 +50,7 @@ func (a *API) Sync(ctx context.Context) (SyncStatus, error) {
 		}
 	}
 	for _, commit := range result.Commits {
-		if commit.Path == "" || a.commitAllowed(ctx, []string{commit.Path}) {
+		if a.commitAllowed(ctx, commit.Files) {
 			status.Commits = append(status.Commits, SyncCommit{
 				Hash: commit.Hash, Message: commit.Message, Author: commit.Author, When: commit.When,
 			})
