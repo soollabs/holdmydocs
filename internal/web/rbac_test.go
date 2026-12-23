@@ -95,8 +95,8 @@ func TestNonAdminPersonalNamespaceAndAdminVisibilityFlows(t *testing.T) {
 		t.Fatalf("alice GET /_/settings/namespaces = %d, missing new button", status)
 	}
 	status, body = fetch(t, alice, http.MethodGet, server.URL+"/_/settings/namespaces/new")
-	if status != http.StatusOK || strings.Contains(body, `id="namespace-access-panel"`) {
-		t.Fatalf("alice GET /_/settings/namespaces/new = %d (admin access panel should be hidden)", status)
+	if status != http.StatusOK || !strings.Contains(body, `value="all_users"`) || strings.Contains(body, `value="public"`) || strings.Contains(body, "data-ns-user=") {
+		t.Fatalf("alice GET /_/settings/namespaces/new = %d (owner should get private or all users only)", status)
 	}
 
 	// Alice creates her personal namespace via POST /_/api/namespaces.
@@ -116,7 +116,7 @@ func TestNonAdminPersonalNamespaceAndAdminVisibilityFlows(t *testing.T) {
 		t.Fatalf("alice create personal namespace = %d, want 200", resp.StatusCode)
 	}
 
-	// Alice can edit /edit and /edit/widgets, but not /edit/published or /edit/access.
+	// Alice can edit /edit, /edit/access and /edit/widgets, but not /edit/published.
 	if status, _ := fetch(t, alice, http.MethodGet, server.URL+"/_/settings/namespaces/alice-personal/edit"); status != http.StatusOK {
 		t.Errorf("alice GET personal edit = %d, want 200", status)
 	}
@@ -126,8 +126,8 @@ func TestNonAdminPersonalNamespaceAndAdminVisibilityFlows(t *testing.T) {
 	if status, _ := fetch(t, alice, http.MethodGet, server.URL+"/_/settings/namespaces/alice-personal/edit/published"); status != http.StatusNotFound {
 		t.Errorf("alice GET personal published = %d, want 404", status)
 	}
-	if status, _ := fetch(t, alice, http.MethodGet, server.URL+"/_/settings/namespaces/alice-personal/edit/access"); status != http.StatusNotFound {
-		t.Errorf("alice GET personal access = %d, want 404", status)
+	if status, _ := fetch(t, alice, http.MethodGet, server.URL+"/_/settings/namespaces/alice-personal/edit/access"); status != http.StatusOK {
+		t.Errorf("alice GET personal access = %d, want 200", status)
 	}
 
 	// Admin creates a shared namespace using the 3-option visibility payload ("all_users").

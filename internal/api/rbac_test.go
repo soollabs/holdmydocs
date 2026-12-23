@@ -297,3 +297,68 @@ func TestPersonalNamespaceRestrictionsAndPerNamespacePATRoles(t *testing.T) {
 		t.Errorf("mixed PAT write alice-space = %v", err)
 	}
 }
+
+func TestOwnerCanShareReadOnlyAndKeepsAdminSettings(t *testing.T) {
+	a, authn := newRBACAPI(t)
+	admin := sessionCtx(t, authn, "admin")
+	for _, u := range []string{"alice", "bob", "carol"} {
+		if err := authn.AddUserWithPolicy(u, u+"-password-long", []string{"read", "write"}, u == "alice", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alice := sessionCtx(t, authn, "alice")
+	bob := sessionCtx(t, authn, "bob")
+	save := func(ctx context.Context, cfg wiki.NamespaceConfig, policy *auth.NamespacePolicy) (*NamespaceDetail, error) {
+		t.Helper()
+		var hash string
+		if _, ok := a.Namespaces()["desk"]; ok {
+			detail, err := a.ReadNamespace(admin, "desk")
+			if err != nil {
+				t.Fatal(err)
+			}
+			hash = detail.Hash
+		}
+		return a.SaveNamespace(ctx, SaveNamespaceInput{Name: "desk", Config: cfg, Policy: policy, BaseHash: hash})
+	}
+	everyone := func(role auth.NamespaceRole) *auth.NamespacePolicy {
+		return &auth.NamespacePolicy{Access: auth.NamespaceAccessAllUsers, Role: role}
+	}
+
+	if _, err := save(alice, wiki.NamespaceConfig{}, everyone(auth.NamespaceRoleRead)); err != nil {
+		t.Fatalf("owner create shared = %v", err)
+	}
+	if _, err := a.SavePage(alice, SavePageInput{Slug: "desk/note", Body: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ViewPage(bob, "desk/note"); err != nil {
+		t.Errorf("bob read shared namespace = %v", err)
+	}
+	if _, err := a.SavePage(bob, SavePageInput{Slug: "desk/bob", Body: "no"}); CategoryOf(err) != CategoryForbidden {
+		t.Errorf("bob write = %v, want forbidden", err)
+	}
+	if _, err := save(alice, wiki.NamespaceConfig{}, everyone(auth.NamespaceRoleWrite)); CategoryOf(err) != CategoryForbidden {
+		t.Errorf("owner share for writing = %v, want forbidden", err)
+	}
+
+	// An admin's individual grant and publishing settings survive the owner's save.
+	published := wiki.NamespaceConfig{Public: true, Title: "Desk", Export: wiki.ExportConfig{BaseURL: "https://example.org/"}}
+	if _, err := save(admin, published, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := authn.GrantUserNamespace("carol", "desk", auth.NamespaceRoleWrite); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := save(alice, wiki.NamespaceConfig{Description: "mine"}, &auth.NamespacePolicy{Access: auth.NamespaceAccessSpecific})
+	if err != nil {
+		t.Fatalf("owner make private = %v", err)
+	}
+	if !detail.Config.Public || detail.Config.Title != "Desk" || detail.Config.Export.BaseURL == "" {
+		t.Errorf("owner save lost admin settings: %+v", detail.Config)
+	}
+	if len(detail.UserGrants) != 0 {
+		t.Errorf("owner can see other users' grants: %v", detail.UserGrants)
+	}
+	if got := authn.NamespaceUserGrants("desk")["carol"]; got != auth.NamespaceRoleWrite {
+		t.Errorf("carol grant = %q, want write", got)
+	}
+}

@@ -279,7 +279,9 @@ func (a *API) ReadNamespace(ctx context.Context, name string) (*NamespaceDetail,
 	detail := &NamespaceDetail{Name: name, Config: cfg, Hash: hash, Files: files}
 	if a.auth != nil {
 		detail.Policy = a.auth.NamespacePolicy(name)
-		detail.UserGrants = a.auth.NamespaceUserGrants(name)
+		if a.HasScope(ctx, auth.ScopeAdmin) || a.CanViewSettings(ctx) {
+			detail.UserGrants = a.auth.NamespaceUserGrants(name)
+		}
 	}
 	return detail, nil
 }
@@ -344,15 +346,41 @@ func (a *API) SaveNamespace(ctx context.Context, in SaveNamespaceInput) (*Namesp
 		} else if !a.CanManageNamespace(ctx, in.Name) {
 			return nil, Forbidden("insufficient scope")
 		}
-		if in.Config.Public {
+		current := a.Namespaces()[in.Name]
+		if in.Config.Public && !current.Public {
 			return nil, Forbidden("only administrators can make a namespace public")
 		}
 		if hasAdminExportSettings(in.Config.Export) {
 			return nil, Forbidden("only administrators can configure static export")
 		}
-		in.Config.Export = wiki.ExportConfig{}
-		in.Policy = nil
+		// Publishing settings belong to administrators: keep what they set.
+		in.Config.Public = current.Public
+		in.Config.Title = current.Title
+		in.Config.Skin = current.Skin
+		in.Config.Palette = current.Palette
+		in.Config.Image = current.Image
+		in.Config.Export = current.Export
 		in.UserGrants = nil
+		// An owner may only choose private or read access for all signed-in users.
+		if in.Policy != nil {
+			policy := auth.NamespacePolicy{Access: in.Policy.Access}
+			if in.Policy.Access == auth.NamespaceAccessAllUsers {
+				var stored auth.NamespacePolicy
+				if a.auth != nil {
+					stored = a.auth.NamespacePolicy(in.Name)
+				}
+				// Keep write access an administrator has already given everyone.
+				switch {
+				case exists && stored.Access == auth.NamespaceAccessAllUsers && stored.Role == auth.NamespaceRoleWrite:
+					policy.Role = stored.Role
+				case in.Policy.Role == auth.NamespaceRoleWrite:
+					return nil, Forbidden("only administrators can let all signed-in users write")
+				default:
+					policy.Role = auth.NamespaceRoleRead
+				}
+			}
+			in.Policy = &policy
+		}
 	}
 	if in.SeedTemplate && !wiki.ValidPageSegment(in.TemplateName) {
 		return nil, InvalidInput(fmt.Sprintf("%q is not a valid template page name", in.TemplateName), nil)
@@ -385,7 +413,8 @@ func (a *API) SaveNamespace(ctx context.Context, in SaveNamespaceInput) (*Namesp
 				slog.Error("registering personal namespace policy", "namespace", in.Name, "owner", username, "err", err)
 				return nil, Unavailable("saving namespace permissions", err)
 			}
-		} else if isAdmin && (in.Policy != nil || in.UserGrants != nil) {
+		}
+		if in.Policy != nil || in.UserGrants != nil {
 			policy := a.auth.NamespacePolicy(in.Name)
 			if in.Policy != nil {
 				policy.Access = in.Policy.Access
@@ -401,7 +430,9 @@ func (a *API) SaveNamespace(ctx context.Context, in SaveNamespaceInput) (*Namesp
 	detail := &NamespaceDetail{Name: in.Name, Config: cfg, Hash: hash}
 	if a.auth != nil {
 		detail.Policy = a.auth.NamespacePolicy(in.Name)
-		detail.UserGrants = a.auth.NamespaceUserGrants(in.Name)
+		if isAdmin {
+			detail.UserGrants = a.auth.NamespaceUserGrants(in.Name)
+		}
 	}
 	return detail, nil
 }

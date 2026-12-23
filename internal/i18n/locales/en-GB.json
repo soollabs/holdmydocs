@@ -1698,6 +1698,18 @@
     "description": "Help text for the all signed-in users visibility option.",
     "other": "Every signed-in user gets access, capped by their account scopes."
   },
+  "namespace_edit.access_all_users_owner_help": {
+    "description": "Help text for the all signed-in users option shown to a namespace owner.",
+    "other": "Every signed-in user can read it. Only you, administrators and granted users can edit."
+  },
+  "namespace_edit.access_private": {
+    "description": "Radio option a namespace owner picks to keep their namespace private.",
+    "other": "Private"
+  },
+  "namespace_edit.access_private_help": {
+    "description": "Help text for the private option shown to a namespace owner.",
+    "other": "Only you, administrators and users granted access."
+  },
   "namespace_edit.access_public": {
     "description": "Radio option making a namespace publicly readable.",
     "other": "Public"
@@ -1867,6 +1879,10 @@
     "description": "Note showing who owns a personal namespace. {{.Owner}} is the username.",
     "other": "Personal namespace owned by {{.Owner}}."
   },
+  "namespace_edit.owner_public_note": {
+    "description": "Note shown to an owner whose namespace an administrator made public.",
+    "other": "An administrator has made this namespace public, so only they can change who sees it."
+  },
   "namespace_edit.palette_default": {
     "description": "First option of the palette select, meaning the skin's default palette.",
     "other": "skin default"
@@ -1877,7 +1893,7 @@
   },
   "namespace_edit.personal_note": {
     "description": "Note shown to non-admin users creating or editing a personal namespace.",
-    "other": "This is a personal namespace. Only you and administrators can view or edit it."
+    "other": "This is a personal namespace. You choose whether other signed-in users can read it."
   },
   "namespace_edit.preview.code": {
     "description": "Sample inline code in the preview.",

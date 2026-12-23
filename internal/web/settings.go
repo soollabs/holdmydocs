@@ -658,7 +658,7 @@ func (app *App) handleNamespaceEditGet(w http.ResponseWriter, r *http.Request) {
 		app.notFound(w, r)
 		return
 	}
-	if !canViewSettings && section.Key != "general" && section.Key != "widgets" {
+	if !canViewSettings && !ownerNamespaceSection(section.Key) {
 		app.notFound(w, r)
 		return
 	}
@@ -703,11 +703,17 @@ func namespaceSectionByKey(key string) (namespaceSection, bool) {
 	return namespaceSection{}, false
 }
 
+// ownerNamespaceSection reports whether a namespace owner who cannot view
+// settings may open the editor section.
+func ownerNamespaceSection(key string) bool {
+	return key == "general" || key == "access" || key == "widgets"
+}
+
 // localizedNamespaceSections returns the editor pages with their labels translated for this request.
 func localizedNamespaceSections(includeAdmin bool) []namespaceSection {
 	sections := make([]namespaceSection, 0, len(namespaceSections))
 	for _, s := range namespaceSections {
-		if !includeAdmin && s.Key != "general" && s.Key != "widgets" {
+		if !includeAdmin && !ownerNamespaceSection(s.Key) {
 			continue
 		}
 		s.Label = i18n.T(s.Label)
