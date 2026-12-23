@@ -454,21 +454,24 @@ func (app *App) namespaceManagementData(r *http.Request, name, errMsg string) Na
 	}
 	for _, entry := range namespaceListEntries(app.Namespaces(), user) {
 		if entry.Name == name && (app.apiClient().CanManageNamespace(r.Context(), entry.Name) || canViewSettings) {
+			// Read directly: ReadNamespace refuses in read-only mode, where this
+			// page still shows the stored access.
+			policy := app.Auth.NamespacePolicy(entry.Name)
+			data.Owner = policy.Owner
+			if canViewSettings {
+				data.UserGrants = app.Auth.NamespaceUserGrants(entry.Name)
+			}
+			if entry.Public {
+				data.Visibility = "public"
+			} else if policy.Access == auth.NamespaceAccessAllUsers {
+				data.Visibility = "all_users"
+				if policy.Role != "" {
+					data.AllUsersRole = string(policy.Role)
+				}
+			}
 			if detail, err := app.apiClient().ReadNamespace(r.Context(), entry.Name); err == nil {
 				entry.Hash = detail.Hash
 				data.FileCount = detail.Files
-				data.Owner = detail.Policy.Owner
-				data.UserGrants = detail.UserGrants
-				if detail.Config.Public {
-					data.Visibility = "public"
-				} else if detail.Policy.Access == auth.NamespaceAccessAllUsers {
-					data.Visibility = "all_users"
-					if detail.Policy.Role != "" {
-						data.AllUsersRole = string(detail.Policy.Role)
-					}
-				} else {
-					data.Visibility = "specific"
-				}
 			}
 			data.Images, data.ImageMissing = app.previewImageOptions(r, entry.Name, entry.Image)
 			data.Form = entry

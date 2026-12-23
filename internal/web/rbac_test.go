@@ -258,3 +258,33 @@ func TestReaderIsNotOfferedEditingAndGetsTheForbiddenPage(t *testing.T) {
 		t.Errorf("reader GET edit = %d, want the rendered 403 page: %.80s", status, body)
 	}
 }
+
+// TestReadOnlyAccessPageShowsStoredAccess pins that the access page shows the
+// real policy and grants when nothing can be saved.
+func TestReadOnlyAccessPageShowsStoredAccess(t *testing.T) {
+	app, server, client := newTestAppFull(t)
+	defer server.Close()
+	if err := app.Auth.AddUserWithPolicy("alice", "alice-test-password-long", []string{"read", "write"}, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Auth.SetNamespacePolicy(testNS, auth.NamespacePolicy{
+		Access: auth.NamespaceAccessAllUsers, Role: auth.NamespaceRoleWrite,
+	}, map[string]auth.NamespaceRole{"alice": auth.NamespaceRoleRead}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := app.Config()
+	cfg.ReadOnly = true
+	app.SetConfig(cfg)
+	status, body := fetch(t, client, http.MethodGet, server.URL+"/_/settings/namespaces/"+testNS+"/edit/access")
+	if status != http.StatusOK {
+		t.Fatalf("GET access page = %d", status)
+	}
+	if !strings.Contains(body, `value="all_users" checked`) {
+		t.Error("read-only access page does not show the stored visibility")
+	}
+	_, row, _ := strings.Cut(body, `data-ns-user="alice"`)
+	row, _, _ = strings.Cut(row, "</select>")
+	if !strings.Contains(row, `value="read" selected`) {
+		t.Errorf("read-only access page does not show alice's grant: %s", row)
+	}
+}
