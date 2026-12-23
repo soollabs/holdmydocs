@@ -24,7 +24,7 @@ var (
 // literalAllowed lists template text that is deliberately not translated: key
 // names, file names and other technical tokens a translator should not touch.
 var literalAllowed = map[string]bool{
-	"ctrl j": true, "ctrl k": true, // key names
+	"Ctrl+J": true, "Ctrl+K": true, // key names
 	".md": true, ".wiki.yaml": true, ".help.md": true, "notes/": true, // file and path examples
 	"Googlebot": true, "Bing": true, "DuckDuckGo": true, "Apple": true, // crawler names
 	"(client_secret_post)": true, "(client_secret_basic)": true, "(none)": true, // OAuth protocol values

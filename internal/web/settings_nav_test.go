@@ -42,8 +42,8 @@ func TestSettingsNavigationLinksSettingsPages(t *testing.T) {
 		{"/advanced", "advanced", "Environment overrides", "", ""},
 		{"/namespaces", "namespaces", "Namespaces", "", ""},
 		{"/namespaces/new", "namespaces", "Namespaces", "New namespace", ""},
-		{"/namespaces/" + testNS + "/edit", "namespaces", testNS + ": general", "Edit " + testNS, "namespaces/" + testNS + "/edit"},
-		{"/namespaces/" + testNS + "/edit/static-site", "namespaces", testNS + ": static site", "Edit " + testNS + ": static site", "namespaces/" + testNS + "/edit/static-site"},
+		{"/namespaces/" + testNS + "/edit", "namespaces", testNS + ": General", "Edit " + testNS, "namespaces/" + testNS + "/edit"},
+		{"/namespaces/" + testNS + "/edit/static-site", "namespaces", testNS + ": Static site", "Edit " + testNS + ": Static site", "namespaces/" + testNS + "/edit/static-site"},
 		{"/connections", "connections", "Connected applications", "", ""},
 		{"/oauth-clients", "oauth-clients", "MCP OAuth clients", "", ""},
 	} {
@@ -133,7 +133,7 @@ func TestNamespaceEditorSections(t *testing.T) {
 	defer server.Close()
 	adminLogin(t, server, client)
 	base := server.URL + "/_/settings/namespaces/" + testNS + "/edit"
-	legends := map[string]string{"general": "general", "published": "published view", "static-site": "static site", "widgets": "widgets"}
+	legends := map[string]string{"general": "General", "published": "Published view", "static-site": "Static site", "widgets": "Widgets"}
 	for _, s := range namespaceSections {
 		t.Run(s.Key, func(t *testing.T) {
 			resp, err := testhttp.Get(t, client, base+s.Path)

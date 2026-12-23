@@ -24,7 +24,7 @@ func TestLegacyAttachmentMigration(t *testing.T) {
 	if !strings.Contains(page, `action="/_/api/settings/attachments/migrate"`) {
 		t.Fatal("settings lacks the move action")
 	}
-	if !strings.Contains(page, "<td><code>"+testNS+"/</code></td>") || !strings.Contains(page, "moves into the namespace") {
+	if !strings.Contains(page, "<td><code>"+testNS+"/</code></td>") || !strings.Contains(page, "Moves into the namespace") {
 		t.Error("settings does not list the namespace whose attachments move")
 	}
 

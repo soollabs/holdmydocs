@@ -160,7 +160,7 @@ type TemplateData struct {
 	WikiWide                  bool   // a screen outside any namespace (tags, search, hidden, health): the sidebar keeps only widgets that span the whole wiki
 	SettingsPanel             string // URL-addressable account or system panel
 	SettingsLabel             string // current section shown by the mobile selector
-	SettingsHeading           string // page heading: the schema section title, or the lower-case label
+	SettingsHeading           string // page heading: the schema section title, or the section label
 	SettingsSubpage           string // namespace editor or export step in breadcrumbs
 	SearchElapsed             string // search timing, e.g. "3ms"
 	SearchHits                int    // match count, for search stats
@@ -305,7 +305,7 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 				data.SettingsLabel = i18n.T("web.render.section_label", "Name", nm.Form.Name, "Section", i18n.T(s.Label))
 			}
 		}
-		data.SettingsHeading = strings.ToLower(data.SettingsLabel)
+		data.SettingsHeading = data.SettingsLabel
 		if section, ok := config.Layout(key); ok {
 			data.SettingsHeading = section.Title
 		}

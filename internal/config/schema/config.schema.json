@@ -6,12 +6,12 @@
   "additionalProperties": false,
   "properties": {
     "server": {
-      "title": "server",
+      "title": "Server",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "bind": {
-          "title": "bind",
+          "title": "Bind",
           "type": "string",
           "default": ":8080",
           "description": "Address and port HMD listens on, in host:port form. Use 127.0.0.1:8080 to accept connections from this computer only.",
@@ -22,14 +22,14 @@
           ]
         },
         "repo_dir": {
-          "title": "repo dir",
+          "title": "Repo dir",
           "type": "string",
           "default": "/data/repo",
           "description": "Private directory holding the Git repository of pages, attachments and wiki configuration. Must not overlap the app directory.",
           "x-restart": true
         },
         "app_dir": {
-          "title": "app dir",
+          "title": "App dir",
           "type": "string",
           "description": "Private application state directory; defaults to /data/app.",
           "x-restart": true,
@@ -37,7 +37,7 @@
           "x-env": "HMD_APP_DIR"
         },
         "config_file": {
-          "title": "config file",
+          "title": "Config file",
           "type": "string",
           "description": "Path to the YAML configuration file; overrides the default location in the app directory.",
           "x-restart": true,
@@ -45,7 +45,7 @@
           "x-env": "HMD_CONFIG_FILE"
         },
         "base_url": {
-          "title": "base URL",
+          "title": "Base URL",
           "type": "string",
           "default": "",
           "description": "Public origin of HMD, such as https://wiki.example.com, with no path. Browser writes must come from this origin; MCP upload links and the OIDC callback use it. Required for MCP and OIDC.",
@@ -60,7 +60,7 @@
           ]
         },
         "trusted_proxies": {
-          "title": "trusted proxies",
+          "title": "Trusted proxies",
           "type": "array",
           "items": {
             "type": "string",
@@ -74,7 +74,7 @@
           ]
         },
         "read_only": {
-          "title": "read-only mode",
+          "title": "Read-only mode",
           "type": "boolean",
           "default": false,
           "description": "Serve the wiki without allowing edits, uploads, setup, administrator operations, settings changes or pushes. Set only in the environment, so the settings screen cannot switch it on and leave no way back.",
@@ -82,14 +82,14 @@
           "x-env-only": true
         },
         "debug": {
-          "title": "debug logging",
+          "title": "Debug logging",
           "type": "boolean",
           "default": false,
           "description": "Log at debug level. Logs never include credentials, queries or page bodies.",
           "x-restart": true
         },
         "max_upload_bytes": {
-          "title": "max upload (bytes)",
+          "title": "Max upload (bytes)",
           "type": "integer",
           "default": 10485760,
           "minimum": 1,
@@ -98,7 +98,7 @@
           "x-restart": false
         },
         "tika_timeout": {
-          "title": "tika timeout (seconds)",
+          "title": "Tika timeout (seconds)",
           "type": "integer",
           "default": 120,
           "minimum": 0,
@@ -107,7 +107,7 @@
           "x-restart": true
         },
         "skin": {
-          "title": "default skin",
+          "title": "Default skin",
           "type": "string",
           "default": "bare",
           "enum": [
@@ -121,7 +121,7 @@
           "x-restart": false
         },
         "language": {
-          "title": "language",
+          "title": "Language",
           "type": "string",
           "default": "en-GB",
           "enum": [
@@ -131,12 +131,12 @@
           "x-restart": false
         },
         "admin": {
-          "title": "bootstrap admin",
+          "title": "Bootstrap admin",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "user": {
-              "title": "user",
+              "title": "User",
               "type": "string",
               "description": "Creates the first administrator when users.json does not exist yet; ignored after that. Remove it once the instance is set up.",
               "x-settings-page": false,
@@ -145,7 +145,7 @@
               "x-env": "HMD_ADMIN_USER"
             },
             "password": {
-              "title": "password",
+              "title": "Password",
               "type": "string",
               "description": "Creates the first administrator when users.json does not exist yet; ignored after that. Remove it once the instance is set up.",
               "x-settings-page": false,
@@ -159,12 +159,12 @@
       }
     },
     "git": {
-      "title": "git",
+      "title": "Git",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "remote_url": {
-          "title": "remote url",
+          "title": "Remote URL",
           "type": "string",
           "default": "",
           "description": "HTTPS URL of an optional Git remote to push to. Leave empty to keep the repository local only.",
@@ -178,14 +178,14 @@
           ]
         },
         "user": {
-          "title": "git user",
+          "title": "Git user",
           "type": "string",
           "default": "hmd",
           "description": "User name sent to the Git remote when authenticating.",
           "x-restart": false
         },
         "author": {
-          "title": "git author (default)",
+          "title": "Git author (default)",
           "type": "string",
           "default": "",
           "description": "Commit author, as Name <email>, for users who have not set a personal Git author.",
@@ -195,7 +195,7 @@
           ]
         },
         "token_file": {
-          "title": "git token file",
+          "title": "Git token file",
           "type": "string",
           "default": "",
           "description": "Path to a private file (mode 0600 or stricter) containing the Git remote token.",
@@ -205,7 +205,7 @@
           ]
         },
         "token": {
-          "title": "git token",
+          "title": "Git token",
           "type": "string",
           "description": "Personal access token for the Git remote.",
           "x-restart": false,
@@ -213,7 +213,7 @@
           "x-secret": true
         },
         "branch": {
-          "title": "branch",
+          "title": "Branch",
           "type": "string",
           "default": "main",
           "description": "Git branch that HMD commits to and pushes.",
@@ -221,7 +221,7 @@
           "format": "git-branch"
         },
         "sync_mode": {
-          "title": "sync mode",
+          "title": "Sync mode",
           "type": "string",
           "default": "push",
           "description": "push sends local commits to the remote only. bidirectional also fetches and fast-forwards remote changes; divergent histories fail rather than merge.",
@@ -229,16 +229,16 @@
           "oneOf": [
             {
               "const": "push",
-              "title": "push (local → remote only)"
+              "title": "Push (local → remote only)"
             },
             {
               "const": "bidirectional",
-              "title": "bidirectional (fetch + fast-forward pull)"
+              "title": "Bidirectional (fetch + fast-forward pull)"
             }
           ]
         },
         "sync_poll_ms": {
-          "title": "sync poll (ms)",
+          "title": "Sync poll (ms)",
           "type": "integer",
           "default": 10000,
           "minimum": 100,
@@ -253,7 +253,7 @@
       "additionalProperties": false,
       "properties": {
         "enabled": {
-          "title": "enable MCP",
+          "title": "Enable MCP",
           "type": "boolean",
           "default": false,
           "description": "Serve the MCP endpoint at /_/mcp so AI assistants can use the wiki with a personal access token. Requires server.base_url.",
@@ -265,28 +265,28 @@
           "additionalProperties": false,
           "properties": {
             "enabled": {
-              "title": "enable OAuth for MCP clients",
+              "title": "Enable OAuth for MCP clients",
               "type": "boolean",
               "default": false,
               "description": "Let MCP clients sign in with OAuth instead of a pasted token. Requires MCP and an https server.base_url; http is allowed only on loopback with insecure loopback enabled.",
               "x-restart": true
             },
             "dynamic_registration": {
-              "title": "allow dynamic client registration",
+              "title": "Allow dynamic client registration",
               "type": "boolean",
               "default": false,
               "description": "Let MCP clients register themselves. When off, an administrator registers each client under MCP OAuth clients.",
               "x-restart": true
             },
             "allow_insecure_loopback": {
-              "title": "allow insecure loopback",
+              "title": "Allow insecure loopback",
               "type": "boolean",
               "default": false,
               "description": "Development only: permit http OAuth origins on loopback addresses.",
               "x-restart": true
             },
             "allow_admin_delegation": {
-              "title": "allow administrator delegation",
+              "title": "Allow administrator delegation",
               "type": "boolean",
               "default": false,
               "description": "Allow an administrator to grant a client the admin scope during OAuth consent.",
@@ -302,7 +302,7 @@
       "additionalProperties": false,
       "properties": {
         "issuer": {
-          "title": "issuer",
+          "title": "Issuer",
           "type": "string",
           "default": "",
           "description": "HTTPS issuer URL of the OpenID Connect provider. Setting it enables single sign-on; register <base_url>/_/auth/oidc/callback with the provider.",
@@ -317,14 +317,14 @@
           ]
         },
         "client_id": {
-          "title": "client ID",
+          "title": "Client ID",
           "type": "string",
           "default": "",
           "description": "Client ID issued by the identity provider.",
           "x-restart": true
         },
         "client_secret_file": {
-          "title": "client secret file",
+          "title": "Client secret file",
           "type": "string",
           "default": "",
           "description": "Path to a private file (mode 0600 or stricter) containing the OIDC client secret.",
@@ -334,7 +334,7 @@
           ]
         },
         "client_secret": {
-          "title": "client secret",
+          "title": "Client secret",
           "type": "string",
           "description": "Client secret issued by the identity provider.",
           "x-restart": true,
@@ -342,28 +342,28 @@
           "x-secret": true
         },
         "local_login": {
-          "title": "allow local login",
+          "title": "Allow local login",
           "type": "boolean",
           "default": true,
           "description": "Keep the username and password form alongside single sign-on. Useful as a fallback if the provider is unavailable.",
           "x-restart": true
         },
         "button_text": {
-          "title": "button text",
+          "title": "Button text",
           "type": "string",
           "default": "Sign in with SSO",
           "description": "Label of the single sign-on login button.",
           "x-restart": true
         },
         "icon": {
-          "title": "icon",
+          "title": "Icon",
           "type": "string",
           "default": "",
           "description": "Dashboard Icons name, or path to a square SVG, shown on the login button.",
           "x-restart": true
         },
         "default_scopes": {
-          "title": "default scopes",
+          "title": "Default scopes",
           "type": "array",
           "items": {
             "type": "string",
@@ -380,7 +380,7 @@
           "x-restart": true
         },
         "allowed_subjects": {
-          "title": "allowed subjects",
+          "title": "Allowed subjects",
           "type": "array",
           "items": {
             "type": "string"
@@ -390,7 +390,7 @@
           "x-restart": true
         },
         "allowed_email_domains": {
-          "title": "allowed email domains",
+          "title": "Allowed email domains",
           "type": "array",
           "items": {
             "type": "string",
@@ -404,14 +404,14 @@
           ]
         },
         "allow_any_authenticated": {
-          "title": "allow any authenticated identity",
+          "title": "Allow any authenticated identity",
           "type": "boolean",
           "default": false,
           "description": "Admit anyone the identity provider authenticates, instead of using an HMD allowlist.",
           "x-restart": true
         },
         "allow_insecure_loopback": {
-          "title": "allow insecure loopback",
+          "title": "Allow insecure loopback",
           "type": "boolean",
           "default": false,
           "description": "Development only: permit an http issuer on loopback addresses.",
@@ -420,12 +420,12 @@
       }
     },
     "document_search": {
-      "title": "document search",
+      "title": "Document search",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "tika_url": {
-          "title": "document extraction",
+          "title": "Document extraction",
           "type": "string",
           "description": "URL of a private Apache Tika server, such as http://tika:9998, used to extract text from PDF and Office attachments for search. Leave empty to turn document extraction off; HMD checks the server at startup.",
           "x-restart": true,
@@ -439,7 +439,7 @@
           ]
         },
         "model": {
-          "title": "search model",
+          "title": "Search model",
           "type": "string",
           "default": "BAAI/bge-small-en-v1.5",
           "description": "Hugging Face model, as owner/model, used for semantic attachment search. Must produce 384-dimensional ONNX output.",
@@ -447,13 +447,13 @@
           "pattern": "^[^\\/\\s]+\\/[^\\/\\s]+$"
         },
         "model_dir": {
-          "title": "model directory",
+          "title": "Model directory",
           "type": "string",
           "description": "Directory holding the embedding model; defaults to models under the app directory.",
           "x-restart": true
         },
         "index_dir": {
-          "title": "search index directory",
+          "title": "Search index directory",
           "type": "string",
           "default": "",
           "description": "Directory holding the document search index.",

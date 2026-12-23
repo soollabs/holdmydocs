@@ -985,9 +985,9 @@ func TestBacklinksShown(t *testing.T) {
 	}
 
 	body, _ := io.ReadAll(resp.Body)
-	if !bytes.Contains(body, []byte("linked from")) {
+	if !bytes.Contains(body, []byte("Linked from")) {
 		t.Logf("Response: %s", body)
-		t.Errorf("Page should show 'linked from' section")
+		t.Errorf("Page should show 'Linked from' section")
 	}
 	if !bytes.Contains(body, []byte("/page-one")) {
 		t.Errorf("Backlinks should contain link to page-one")
@@ -1873,7 +1873,7 @@ func TestSettingsFullFlow(t *testing.T) {
 	}
 	// Bind only changes on restart, so every page tells the admin, links to
 	// the setting and offers the shutdown dialog.
-	if !bytes.Contains(body3, []byte("Restart needed.")) || !bytes.Contains(body3, []byte(`<a href="/_/settings/server#server.bind">server: bind</a>`)) || !bytes.Contains(body3, []byte(`id="restart-open"`)) {
+	if !bytes.Contains(body3, []byte("Restart needed.")) || !bytes.Contains(body3, []byte(`<a href="/_/settings/server#server.bind">Server: Bind</a>`)) || !bytes.Contains(body3, []byte(`id="restart-open"`)) {
 		t.Errorf("After saving a restart-only setting, the page should show the restart banner, body: %s", body3)
 	}
 	// The dismissal key names the pending settings, so a dismissed banner

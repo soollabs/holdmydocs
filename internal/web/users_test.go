@@ -93,7 +93,7 @@ func TestUserListTypesAndBootstrapBanner(t *testing.T) {
 		t.Error("SSO password panel or navigation offers a password change")
 	}
 	_, body := fetch(t, admin, http.MethodGet, server.URL+"/_/settings/users")
-	for _, fragment := range []string{`value="admin"`, `value="local-user"`, `value="sso-user"`, `name="reset-user" value="local-user"`, `id="user-reset-dialog"`, "single sign-on", "OIDC admission"} {
+	for _, fragment := range []string{`value="admin"`, `value="local-user"`, `value="sso-user"`, `name="reset-user" value="local-user"`, `id="user-reset-dialog"`, "Single sign-on", "OIDC admission"} {
 		if !strings.Contains(body, fragment) {
 			t.Errorf("user list lacks %q", fragment)
 		}

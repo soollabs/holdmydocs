@@ -179,7 +179,7 @@ func TestReadOnlySettingsViewOnly(t *testing.T) {
 		if !strings.Contains(body, `<fieldset class="settings-view-only" disabled>`) {
 			t.Errorf("%s controls are not disabled", path)
 		}
-		if !strings.Contains(body, `<span class="settings-nav-group">system</span>`) {
+		if !strings.Contains(body, `<span class="settings-nav-group">System</span>`) {
 			t.Errorf("%s sidebar hides the system settings", path)
 		}
 		if !strings.Contains(body, `<a href="/_/settings">Settings</a>`) || !strings.Contains(body, `<a href="/_/settings/server">Admin</a>`) {

@@ -2827,7 +2827,6 @@ body main > .ui-notice--banner[data-stack]:not([data-stack="0"]) {
 	font-size: 15px;
 	font-weight: 700;
 	color: var(--fg-strong);
-	text-transform: lowercase;
 	margin: 0 0 4px;
 }
 
@@ -2943,7 +2942,6 @@ body.no-sidebar { --settings-pad: 20px; }
 	color: var(--fg-muted);
 	font-family: inherit;
 	font-size: 0.85rem;
-	text-transform: lowercase;
 	padding: 0.5rem 0.75rem;
 	margin-bottom: -1px;
 	border-bottom: 2px solid transparent;
@@ -2971,7 +2969,6 @@ body.no-sidebar { --settings-pad: 20px; }
 	color: var(--primary);
 	font-weight: 400;
 	padding: 0 0.5rem;
-	text-transform: lowercase;
 }
 
 .settings-row {
