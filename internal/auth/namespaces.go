@@ -384,6 +384,20 @@ func (a *Auth) RegisterPersonalNamespace(owner, ns string) error {
 	return a.save()
 }
 
+// ClearNamespaceOwner turns a personal namespace into an administrator-managed
+// one. Access policy and user grants, including the former owner's, are kept.
+func (a *Auth) ClearNamespaceOwner(ns string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	policy, ok := a.nsPolicies[ns]
+	if !ok || policy.Owner == "" {
+		return nil
+	}
+	policy.Owner = ""
+	a.nsPolicies[ns] = policy
+	return a.saveNamespacePoliciesLocked()
+}
+
 // DeleteNamespacePolicy removes ns's policy and purges it from every user's
 // namespace grant list.
 func (a *Auth) DeleteNamespacePolicy(ns string) error {

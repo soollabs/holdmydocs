@@ -130,6 +130,30 @@ func TestNonAdminPersonalNamespaceAndAdminVisibilityFlows(t *testing.T) {
 		t.Errorf("alice GET personal access = %d, want 200", status)
 	}
 
+	// Only an administrator is offered adopting Alice's namespace, and it works.
+	accessURL := server.URL + "/_/settings/namespaces/alice-personal/edit/access"
+	const adoptAction = `formaction="/_/api/namespaces/adopt"`
+	if _, body := fetch(t, alice, http.MethodGet, accessURL); strings.Contains(body, adoptAction) {
+		t.Error("owner is offered adopting their own namespace")
+	}
+	if _, body := fetch(t, adminClient, http.MethodGet, accessURL); !strings.Contains(body, adoptAction) {
+		t.Error("admin is not offered adopting a personal namespace")
+	}
+	adopt, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/_/api/namespaces/adopt", strings.NewReader(`{"name":"alice-personal"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	adopt.Header.Set("Content-Type", "application/json")
+	adopt.Header.Set("X-CSRF-Token", sessionCSRF(t, app, adminClient, server.URL))
+	adopted, err := adminClient.Do(adopt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = adopted.Body.Close()
+	if adopted.StatusCode != http.StatusOK || app.Auth.NamespacePolicy("alice-personal").Owner != "" {
+		t.Errorf("admin adopt = %d, owner %q", adopted.StatusCode, app.Auth.NamespacePolicy("alice-personal").Owner)
+	}
+
 	// Admin creates a shared namespace using the 3-option visibility payload ("all_users").
 	adminCSRF := sessionCSRF(t, app, adminClient, server.URL)
 	sharedPayload, _ := json.Marshal(map[string]any{

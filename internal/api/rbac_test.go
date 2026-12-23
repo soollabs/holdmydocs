@@ -362,3 +362,33 @@ func TestOwnerCanShareReadOnlyAndKeepsAdminSettings(t *testing.T) {
 		t.Errorf("carol grant = %q, want write", got)
 	}
 }
+
+func TestAdminCanAdoptPersonalNamespace(t *testing.T) {
+	a, authn := newRBACAPI(t)
+	admin := sessionCtx(t, authn, "admin")
+	if err := authn.AddUserWithPolicy("alice", "alice-password-long", []string{"read", "write"}, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	alice := sessionCtx(t, authn, "alice")
+	if _, err := a.SaveNamespace(alice, SaveNamespaceInput{Name: "desk"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.AdoptNamespace(alice, "desk"); CategoryOf(err) != CategoryForbidden {
+		t.Errorf("owner adopt = %v, want forbidden", err)
+	}
+	if err := a.AdoptNamespace(admin, "desk"); err != nil {
+		t.Fatalf("admin adopt = %v", err)
+	}
+	if owner := authn.NamespacePolicy("desk").Owner; owner != "" {
+		t.Errorf("owner = %q, want none", owner)
+	}
+	if authn.UserCanManageNamespace("alice", "desk") || authn.UserOwnedNamespaceCount("alice") != 0 {
+		t.Error("former owner still manages or counts the namespace")
+	}
+	if _, err := a.SavePage(alice, SavePageInput{Slug: "desk/note", Body: "still mine to edit"}); err != nil {
+		t.Errorf("former owner write = %v, want nil", err)
+	}
+	if err := a.AdoptNamespace(admin, "desk"); CategoryOf(err) != CategoryInvalidInput {
+		t.Errorf("adopt without owner = %v, want invalid input", err)
+	}
+}

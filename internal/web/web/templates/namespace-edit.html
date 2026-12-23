@@ -26,7 +26,7 @@
 </div>
 </fieldset>
 <fieldset class="settings-section settings-panel" id="namespace-access-panel"{{if and (ne .Section "access") (or (ne .Section "general") $form.Name)}} hidden{{end}}><legend>{{t "namespace_edit.legend_access"}}</legend>
-{{if .Owner}}<p class="settings-note">{{t "namespace_edit.owner_note" "Owner" .Owner}}</p>{{end}}
+{{if .Owner}}<p class="settings-note">{{t "namespace_edit.owner_note" "Owner" .Owner}}</p>{{if $.CanSettings}}<div class="settings-row">{{template "ui-button" (button (t "namespace_edit.adopt_button") "secondary" "type" "submit" "formaction" "/_/api/namespaces/adopt" "confirm" (t "namespace_edit.adopt_confirm" "Owner" .Owner))}}</div>{{end}}{{end}}
 {{if and (not $.CanViewSettings) (eq .Visibility "public")}}<p class="settings-note">{{t "namespace_edit.owner_public_note"}}</p>{{else}}
 <div class="settings-row settings-row--top">{{$visSlot := component "field" "id" "namespace-visibility-group" "layout" "bare"}}{{template "ui-field-slot-start" $visSlot}}<span class="settings-row-label">{{t "namespace_edit.visibility_label"}}</span><div class="visibility-choices">
 {{$visSpec := component "choice" "id" "namespace-visibility-specific" "type" "radio"}}{{template "ui-choice-slot-start" $visSpec}}<label class="visibility-choice"><input id="namespace-visibility-specific" type="radio" name="visibility" value="specific" {{if eq .Visibility "specific"}}checked{{end}}><span class="visibility-choice-text">{{if $.CanViewSettings}}<strong>{{t "namespace_edit.access_specific"}}</strong><small>{{t "namespace_edit.access_specific_help"}}</small>{{else}}<strong>{{t "namespace_edit.access_private"}}</strong><small>{{t "namespace_edit.access_private_help"}}</small>{{end}}</span></label>{{template "ui-choice-end" $visSpec}}

@@ -477,6 +477,29 @@ func (a *API) ResetNamespace(ctx context.Context, name string) error {
 	return nil
 }
 
+// AdoptNamespace removes a personal namespace's owner, leaving administrators in
+// control of its settings. The former owner keeps their access to its pages.
+func (a *API) AdoptNamespace(ctx context.Context, name string) error {
+	if !wiki.ValidNamespaceName(name) {
+		return InvalidInput("invalid namespace", nil)
+	}
+	if err := a.RequireScope(ctx, auth.ScopeAdmin); err != nil {
+		return err
+	}
+	if !AllowNamespace(ctx, name) {
+		return Forbidden("namespace access denied")
+	}
+	if a.auth == nil || a.auth.NamespacePolicy(name).Owner == "" {
+		return InvalidInput("namespace has no owner", nil)
+	}
+	if err := a.auth.ClearNamespaceOwner(name); err != nil {
+		return Unavailable("saving namespace permissions", err)
+	}
+	by, _ := a.Author(ctx)
+	slog.Info("namespace adopted", "namespace", name, "by", by)
+	return nil
+}
+
 // DeleteNamespace removes a configured namespace and every file beneath it,
 // then prunes the derived index and refreshes the registry.
 func (a *API) DeleteNamespace(ctx context.Context, name string) error {

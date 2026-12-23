@@ -1726,6 +1726,14 @@
     "description": "Help text for the specific users visibility option.",
     "other": "Private to administrators and anyone granted access below."
   },
+  "namespace_edit.adopt_button": {
+    "description": "Button an administrator uses to take over a personal namespace.",
+    "other": "Adopt namespace"
+  },
+  "namespace_edit.adopt_confirm": {
+    "description": "Confirmation before adopting a personal namespace. {{.Owner}} is the current owner's username.",
+    "other": "Adopt this namespace? {{.Owner}} will no longer manage its settings, but keeps access to its pages."
+  },
   "namespace_edit.all_users_role_label": {
     "description": "Label for the role granted to all signed-in users.",
     "other": "signed-in access"

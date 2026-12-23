@@ -1927,7 +1927,7 @@
   // submitter's formaction names the endpoint.
   jsonForm($('.namespace-form'), (form, submitter) => {
     const action = (submitter && submitter.hasAttribute('formaction')) ? submitter.formAction : '';
-    if (/\/namespaces\/(reset|delete)$/.test(action)) {
+    if (/\/namespaces\/(reset|delete|adopt)$/.test(action)) {
       return { name: fieldValue(form, 'name') };
     }
     const payload = {
