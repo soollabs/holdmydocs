@@ -402,6 +402,11 @@ func (a *API) SaveNamespace(ctx context.Context, in SaveNamespaceInput) (*Namesp
 	if err != nil {
 		return nil, Unavailable("saving namespace config", err)
 	}
+	if !exists {
+		if err := a.clearNamespaceAccess(in.Name); err != nil {
+			return nil, err
+		}
+	}
 	if in.SeedTemplate {
 		if err := a.seedNewPageTemplate(in.Name, in.TemplateName, name, email); err != nil {
 			slog.Warn("seeding namespace template page", "namespace", in.Name, "err", err)
@@ -435,6 +440,19 @@ func (a *API) SaveNamespace(ctx context.Context, in SaveNamespaceInput) (*Namesp
 		}
 	}
 	return detail, nil
+}
+
+// clearNamespaceAccess drops any policy and grants stored under a new
+// namespace's name. They outlive a namespace removed through Git, and must not
+// apply to an unrelated one that reuses the name.
+func (a *API) clearNamespaceAccess(name string) error {
+	if a.auth == nil {
+		return nil
+	}
+	if err := a.auth.DeleteNamespacePolicy(name); err != nil {
+		return Unavailable("clearing old namespace permissions", err)
+	}
+	return nil
 }
 
 // seedNewPageTemplate creates a namespace's new-page template page when none

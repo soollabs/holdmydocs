@@ -392,3 +392,39 @@ func TestAdminCanAdoptPersonalNamespace(t *testing.T) {
 		t.Errorf("adopt without owner = %v, want invalid input", err)
 	}
 }
+
+// TestNewNamespaceIgnoresOldAccess covers a namespace removed through Git,
+// which leaves its policy and grants behind.
+func TestNewNamespaceIgnoresOldAccess(t *testing.T) {
+	for _, creator := range []string{"alice", "admin"} {
+		t.Run(creator, func(t *testing.T) {
+			a, authn := newRBACAPI(t)
+			for _, name := range []string{"alice", "bob", "carol"} {
+				if err := authn.AddUserWithPolicy(name, name+"-password-long", []string{"read", "write"}, true, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := authn.RegisterPersonalNamespace("carol", "desk"); err != nil {
+				t.Fatal(err)
+			}
+			if err := authn.GrantUserNamespace("bob", "desk", auth.NamespaceRoleWrite); err != nil {
+				t.Fatal(err)
+			}
+			ctx := sessionCtx(t, authn, creator)
+			if _, err := a.SaveNamespace(ctx, SaveNamespaceInput{Name: "desk"}); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"bob", "carol"} {
+				if a.CanReadNamespace(sessionCtx(t, authn, name), "desk") {
+					t.Errorf("%s kept access from the old namespace", name)
+				}
+			}
+			if authn.UserCanManageNamespace("carol", "desk") {
+				t.Error("the old owner manages the new namespace")
+			}
+			if !a.CanWriteNamespace(ctx, "desk") {
+				t.Error("the creator cannot write to the new namespace")
+			}
+		})
+	}
+}

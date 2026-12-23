@@ -545,6 +545,7 @@ func (a *API) SeedFirstNamespace(ctx context.Context, name string) error {
 		return InvalidInput("invalid namespace name", nil)
 	}
 	authorName, authorEmail := a.Author(ctx)
+	_, exists := a.Namespaces()[name]
 	nsCfg := wiki.NamespaceConfig{Widgets: wiki.BuiltinNamespaceWidgets, Index: store.DefaultIndexPage}
 	data, err := nsCfg.Encode()
 	if err != nil {
@@ -553,6 +554,11 @@ func (a *API) SeedFirstNamespace(ctx context.Context, name string) error {
 	path := wiki.NamespaceConfigPath(name)
 	if _, err := a.store.Save(path, data, "Configure namespace "+path, authorName, authorEmail); err != nil {
 		return Unavailable("saving namespace config", err)
+	}
+	if !exists {
+		if err := a.clearNamespaceAccess(name); err != nil {
+			return err
+		}
 	}
 
 	indexSlug := wiki.NamespaceSlug(name, store.DefaultIndexPage)
