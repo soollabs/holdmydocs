@@ -794,7 +794,7 @@
       // ?do=edit would 404 on. Same gate the palette verbs and the topbar
       // Edit button already use.
       const slug = window.hmdNamespaceIndex ? '' : document.body.dataset.slug;
-      if (slug) { e.preventDefault(); window.location.href = viewHref(slug, isHiddenPage()) + '?do=edit'; }
+      if (slug && $('#edit-page')) { e.preventDefault(); window.location.href = viewHref(slug, isHiddenPage()) + '?do=edit'; }
       return;
     }
     if (e.key === 'Escape' && paletteOpen) {

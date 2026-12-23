@@ -195,3 +195,42 @@ func sessionCSRF(t *testing.T, app *testApp, client *http.Client, serverURL stri
 	t.Fatal("missing hmd_session cookie")
 	return ""
 }
+
+func TestReaderIsNotOfferedEditingAndGetsTheForbiddenPage(t *testing.T) {
+	app, server, adminClient := newTestAppFull(t)
+	defer server.Close()
+
+	payload, _ := json.Marshal(map[string]any{"name": "main"})
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/_/api/namespaces", bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", sessionCSRF(t, app, adminClient, server.URL))
+	resp, err := adminClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("admin create namespace = %d", resp.StatusCode)
+	}
+
+	const pass = "reader-test-password-long"
+	if err := app.Auth.AddUserWithPolicy("reader", pass, []string{"read", "write"}, false, map[string]auth.NamespaceRole{"main": auth.NamespaceRoleRead}); err != nil {
+		t.Fatal(err)
+	}
+	reader := signInExisting(t, server.URL, "reader", pass)
+
+	status, body := fetch(t, reader, http.MethodGet, server.URL+"/main/")
+	if status != http.StatusOK {
+		t.Fatalf("reader GET /main/ = %d", status)
+	}
+	if !strings.Contains(body, `window.hmdNamespace = ""`) || strings.Contains(body, `id="edit-page"`) {
+		t.Error("reader is offered creating or editing in a read-only namespace")
+	}
+	status, body = fetch(t, reader, http.MethodGet, server.URL+"/main/new?do=edit")
+	if status != http.StatusForbidden || !strings.Contains(body, "<!doctype html>") && !strings.Contains(body, "<!DOCTYPE html>") {
+		t.Errorf("reader GET edit = %d, want the rendered 403 page: %.80s", status, body)
+	}
+}

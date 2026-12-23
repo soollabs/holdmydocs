@@ -214,6 +214,7 @@ type TemplateData struct {
 	IndexFailures             int  // pages the search index could not be updated for; admins only
 	CanEdit                   bool
 	NewPageHref               string
+	CreateNamespace           string   // where the palette may create a page; empty without write access there
 	NamespaceNames            []string // editor path field: namespaces a move may target
 	NamespaceManagement       *NamespaceManagementData
 	Namespace                 string // namespace index page: the namespace being listed
@@ -471,6 +472,9 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 		data.ThemeStyle = buildThemeStyle(themePrefs)
 		data.Skin = activeName
 		data.StatusVariant = activeSkin.Status
+		if app.apiClient().CanWriteNamespace(r.Context(), data.Namespace) {
+			data.CreateNamespace = data.Namespace
+		}
 		nsRegistry := app.Namespaces()
 		target, _ := wiki.NamespaceFor(data.Slug)
 		if cfg, ok := nsRegistry[target]; ok && cfg.New != nil && app.apiClient().CanWriteNamespace(r.Context(), target) {

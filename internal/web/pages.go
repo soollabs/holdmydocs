@@ -82,7 +82,7 @@ func isLocalURL(target string) bool {
 func (app *App) handleNewPage(w http.ResponseWriter, r *http.Request) {
 	ns := r.URL.Query().Get("ns")
 	if !app.apiClient().CanWriteNamespace(r.Context(), ns) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 	nsCfg, ok := app.Namespaces()[ns]
@@ -456,7 +456,7 @@ func (app *App) handleEditPage(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	ns, _ := wiki.NamespaceFor(slug)
 	if !app.apiClient().CanViewEditorInNamespace(r.Context(), ns) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 
@@ -859,7 +859,7 @@ func (app *App) handleViewHidden(w http.ResponseWriter, r *http.Request) {
 func (app *App) handleEditHidden(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if !app.apiClient().CanViewHiddenEditor(r.Context(), slug) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		app.tokenNamespaceDenied(w, r)
 		return
 	}
 
