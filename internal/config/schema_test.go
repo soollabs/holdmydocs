@@ -1,12 +1,16 @@
 package config
 
 import (
+	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"hmd/internal/i18n"
 )
@@ -304,5 +308,49 @@ func TestExampleConfigParses(t *testing.T) {
 	}
 	if err := ValidateFile(fc); err != nil {
 		t.Errorf("example breaks a schema rule: %v", err)
+	}
+}
+
+// TestSchemaTitlesAreSentenceCase checks that every title in the schemas, which
+// the settings pages show as labels, starts with a capital letter.
+func TestSchemaTitlesAreSentenceCase(t *testing.T) {
+	paths, err := fs.Glob(schemaFS, "schema/*.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	var walk func(path string, node any)
+	walk = func(path string, node any) {
+		switch node := node.(type) {
+		case map[string]any:
+			// A property may itself be called "title"; its value is an object.
+			if title, ok := node["title"].(string); ok {
+				checked++
+				if r, _ := utf8.DecodeRuneInString(title); unicode.IsLower(r) {
+					t.Errorf("%s: title %q starts lowercase; capitalise it", path, title)
+				}
+			}
+			for key, child := range node {
+				walk(path+"/"+key, child)
+			}
+		case []any:
+			for _, child := range node {
+				walk(path, child)
+			}
+		}
+	}
+	for _, path := range paths {
+		raw, err := fs.ReadFile(schemaFS, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var schema any
+		if err := json.Unmarshal(raw, &schema); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		walk(path, schema)
+	}
+	if checked == 0 {
+		t.Error("no schema titles found")
 	}
 }

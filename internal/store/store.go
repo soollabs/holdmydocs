@@ -189,42 +189,42 @@ This page covers the basics. The full guide is at https://hmd.sool.dev.
 
 ## Finding pages
 
-Press ` + "`ctrl k`" + `, or the search icon in the top bar, to open the jump palette. Type to search, use the arrow keys to move and press enter to open. Ctrl-enter opens the page in the editor. Pressing ` + "`/`" + ` outside a text field opens the palette too.
+Press ` + "`Ctrl+K`" + `, or the search icon in the top bar, to open the jump palette. Type to search, use the arrow keys to move and press enter to open. Ctrl+Enter opens the page in the editor. Pressing ` + "`/`" + ` outside a text field opens the palette too.
 
 Start with ` + "`>`" + ` to run a command: ` + "`rename`" + `, ` + "`tag`" + `, ` + "`hist`" + ` (history), ` + "`new`" + `, ` + "`health`" + `, ` + "`ns`" + ` (namespaces and templates), ` + "`sync`" + ` (push now), ` + "`pin`" + ` and ` + "`delete`" + `.
 
 ## Creating a page
 
-Type a title into the palette that doesn't match an existing page and a "+ create page" row appears, naming the namespace it will use. Selecting it opens a blank editor for that title.
+Type a title into the palette that doesn't match an existing page and a "+ Create page" row appears, naming the namespace it will use. Selecting it opens a blank editor for that title.
 
-When a namespace has a **Quick-create page** setting, ` + "`ctrl j`" + ` and the **New page** button in the top bar create a page from its template straight away. See Namespaces below.
+When a namespace has a **Quick-create page** setting, ` + "`Ctrl+J`" + ` and the **New page** button in the top bar create a page from its template straight away. See Namespaces below.
 
 ## Editing
 
-The editor shows one column at reading width, with the title and tags above the text. ` + "`ctrl e`" + ` switches between writing and preview. The page path, the hidden flag and delete are under **page details**.
+The editor shows one column at reading width, with the title and tags above the text. ` + "`Ctrl+E`" + ` switches between writing and preview. The page path, the hidden flag and delete are under **Page details**.
 
-Focus mode (` + "`ctrl shift f`" + `) hides everything except the title and the text, and dims all but the current line. Its bar has buttons to make the text smaller or larger.
+Focus mode (` + "`Ctrl+Shift+F`" + `) hides everything except the title and the text, and dims all but the current line. Its bar has buttons to make the text smaller or larger.
 
 ## Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| ` + "`ctrl k`" + ` | Open or close the jump palette |
+| ` + "`Ctrl+K`" + ` | Open or close the jump palette |
 | ` + "`/`" + ` | Open the jump palette (outside text fields) |
-| ` + "`ctrl j`" + ` | Quick-create a page, when the namespace allows it |
-| ` + "`ctrl e`" + ` | Edit the current page; in the editor, switch between writing and preview |
-| ` + "`ctrl s`" + ` | Save (while editing) |
-| ` + "`ctrl b`" + ` / ` + "`ctrl i`" + ` | Bold / italic (while editing) |
-| ` + "`ctrl shift k`" + ` | Insert a wiki-link (while editing) |
-| ` + "`alt 1`" + ` / ` + "`alt 2`" + ` / ` + "`alt 3`" + ` | Heading level 1 / 2 / 3 (while editing) |
-| ` + "`ctrl shift f`" + ` | Turn focus mode on or off (while editing) |
-| ` + "`esc`" + ` | Close the palette, or leave focus mode |
+| ` + "`Ctrl+J`" + ` | Quick-create a page, when the namespace allows it |
+| ` + "`Ctrl+E`" + ` | Edit the current page; in the editor, switch between writing and preview |
+| ` + "`Ctrl+S`" + ` | Save (while editing) |
+| ` + "`Ctrl+B`" + ` / ` + "`Ctrl+I`" + ` | Bold / italic (while editing) |
+| ` + "`Ctrl+Shift+K`" + ` | Insert a wiki-link (while editing) |
+| ` + "`Alt+1`" + ` / ` + "`Alt+2`" + ` / ` + "`Alt+3`" + ` | Heading level 1 / 2 / 3 (while editing) |
+| ` + "`Ctrl+Shift+F`" + ` | Turn focus mode on or off (while editing) |
+| ` + "`Esc`" + ` | Close the palette, or leave focus mode |
 
-Use ` + "`cmd`" + ` instead of ` + "`ctrl`" + ` on macOS.
+Use ` + "`Cmd`" + ` instead of ` + "`Ctrl`" + ` on macOS.
 
 ## Hidden pages
 
-A filename starting with a dot (` + "`.help.md`" + `) is a hidden page. It is left out of the page list, search, tags and backlinks, but you can still view and edit it at ` + "`/_/hidden/<slug>`" + `, and ` + "`/_/hidden`" + ` lists them all. To hide or unhide a page, tick **hidden** under **page details** in the editor.
+A filename starting with a dot (` + "`.help.md`" + `) is a hidden page. It is left out of the page list, search, tags and backlinks, but you can still view and edit it at ` + "`/_/hidden/<slug>`" + `, and ` + "`/_/hidden`" + ` lists them all. To hide or unhide a page, tick **Hidden** under **Page details** in the editor.
 
 ## Settings
 
@@ -302,7 +302,7 @@ An optional ` + "`.namespace.yaml`" + ` beside the pages configures the namespac
 - ` + "`index`" + ` names a page to show at ` + "`/<namespace>/`" + ` instead of the page list, and ` + "`tree`" + ` sets the order of pages and folders in the sidebar.
 - ` + "`widgets`" + ` lists the widgets to mount, in order within each slot. Omit it for the built-in set. The choices are ` + "`pages`" + `, ` + "`namespaces`" + `, ` + "`pinned`" + `, ` + "`tags`" + `, ` + "`log`" + `, ` + "`health`" + `, ` + "`page-meta`" + `, ` + "`backlinks`" + ` and ` + "`prev-entries`" + `; search, the page tree and the on-this-page outline are always shown.
 - ` + "`skin`" + ` and ` + "`palette`" + ` set what anonymous readers and static exports see.
-- ` + "`new`" + ` sets what the **Quick-create page** setting (` + "`ctrl j`" + `) creates here: ` + "`template`" + ` names a hidden page in the namespace to copy, and ` + "`slug`" + ` names the page it creates.
+- ` + "`new`" + ` sets what the **Quick-create page** setting (` + "`Ctrl+J`" + `) creates here: ` + "`template`" + ` names a hidden page in the namespace to copy, and ` + "`slug`" + ` names the page it creates.
 - ` + "`export`" + ` configures static export, which the docs site explains.
 
 ## Template pages

@@ -1430,7 +1430,7 @@
   },
   "js.editor.uploading": {
     "description": "Editor toolbar label while attachments upload. Count is the number of uploads.",
-    "other": "uploading ({{.Count}})"
+    "other": "Uploading ({{.Count}})"
   },
   "js.editor.words": {
     "description": "Editor status word count.",

@@ -48,7 +48,6 @@ var exceptions = map[string]string{
 	"js.editor.on_line":                "screen reader notice",
 	"js.editor.replaced_match_on_line": "screen reader notice",
 	"js.editor.replaced_matches":       "screen reader notice",
-	"js.editor.uploading":              "toolbar status while attachments upload",
 	"js.editor.to":                     "joins two line numbers mid-sentence",
 
 	// Error notices.
