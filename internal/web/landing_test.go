@@ -146,7 +146,7 @@ func TestNewNamespaceFollowsPage(t *testing.T) {
 	if got := nsGlobal(testHome); !strings.Contains(got, `""`) {
 		t.Errorf("in a namespace with no new: block, ctrl-j target = %q, want none", got)
 	}
-	if body := pageBody("blog/folder/post"); !strings.Contains(body, `href="/blog/folder/new?do=edit"`) {
+	if body := pageBody("blog/folder/post"); !strings.Contains(body, `href="/blog/folder/new?do=create"`) {
 		t.Error("New does not create beside the current nested page")
 	}
 

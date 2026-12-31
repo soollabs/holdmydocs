@@ -72,7 +72,7 @@ func TestWriteOnlyUserCanAccessOwnSettingsAndNewPageHrefDoesNotLeak(t *testing.T
 		t.Fatalf("write-only user GET /_/settings/appearance = %d, want 200", status)
 	}
 	// User has no writable namespaces, so NewPageHref must not leak the default namespace name.
-	if strings.Contains(body, `href="/`+testNS+`/new?do=edit"`) {
+	if strings.Contains(body, `id="new-page"`) {
 		t.Errorf("NewPageHref leaked unauthorised namespace %q to user with 0 grants", testNS)
 	}
 }

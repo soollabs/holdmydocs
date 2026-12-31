@@ -43,6 +43,59 @@ func draftField(re *regexp.Regexp, body string) string {
 	return html.UnescapeString(m[1])
 }
 
+func TestTopbarNewStartsBlankAfterSave(t *testing.T) {
+	app, server, client := newTestAppFull(t)
+	defer server.Close()
+
+	_, index := fetch(t, client, http.MethodGet, server.URL+"/"+testNS+"/")
+	links := linksIn(t, index, `id="new-page"`, "</a>")
+	if len(links) != 1 {
+		t.Fatalf("New links = %v", links)
+	}
+	// Reuse the original link, as a second tab or a cached index would.
+	open := func() string {
+		t.Helper()
+		status, edit := fetch(t, client, http.MethodGet, server.URL+html.UnescapeString(links[0]))
+		slug := draftField(draftSlugRe, edit)
+		if status != http.StatusOK || !strings.HasPrefix(slug, testNS+"/") {
+			t.Fatalf("New returned %d with slug %q", status, slug)
+		}
+		if draftField(draftBodyRe, edit) != "" || !strings.Contains(edit, `name="basehash" value=""`) {
+			t.Fatalf("New loaded an existing revision of %q", slug)
+		}
+		return slug
+	}
+	save := func(slug, body string) {
+		t.Helper()
+		resp, err := postPageSave(t, client, server, slug, url.Values{"title": {"Field notes"}, "body": {body}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := resp.Body.Close(); err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("save %q returned %d, close error %v", slug, resp.StatusCode, err)
+		}
+	}
+	first := open()
+	save(first, "First observation.")
+
+	// Simulate a sync that reached the working tree before the next index refresh.
+	synced := wiki.Page{Slug: first + "-2", Title: "Synced", Body: "Keep this note."}
+	if _, err := app.Store.Save(wiki.PageFile(synced.Slug), synced.Encode(), "sync", "t", "t@e"); err != nil {
+		t.Fatal(err)
+	}
+	second := open()
+	if second == first || second == synced.Slug {
+		t.Fatalf("New reused occupied path %q", second)
+	}
+	save(second, "Second observation.")
+	for slug, want := range map[string]string{first: "First observation.", synced.Slug: synced.Body, second: "Second observation."} {
+		_, edit := fetch(t, client, http.MethodGet, server.URL+"/"+slug+"?do=edit")
+		if got := strings.TrimSpace(draftField(draftBodyRe, edit)); got != want {
+			t.Errorf("Edit %q body = %q, want %q", slug, got, want)
+		}
+	}
+}
+
 func TestNewPageSlugRendersFromNow(t *testing.T) {
 	app, server, client := newTestAppFull(t)
 	defer server.Close()

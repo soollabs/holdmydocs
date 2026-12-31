@@ -119,7 +119,7 @@ func TestNamespaceIndexEmptyStateAndCreateScope(t *testing.T) {
 		return string(body)
 	}
 	body := get(admin)
-	for _, want := range []string{"0 pages", "No pages in this namespace yet", `id="new-page"`, `href="/empty/new?do=edit"`} {
+	for _, want := range []string{"0 pages", "No pages in this namespace yet", `id="new-page"`, `href="/empty/new?do=create"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("empty namespace missing %q, body: %s", want, body)
 		}

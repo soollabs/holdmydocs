@@ -454,7 +454,7 @@ func (app *App) render(w http.ResponseWriter, r *http.Request, status int, name 
 				}
 			}
 			if base != "" {
-				data.NewPageHref = wiki.PageURL(base+"/new") + "?do=edit"
+				data.NewPageHref = wiki.PageURL(base+"/new") + "?do=create"
 			}
 		}
 		if data.StatusMode == "edit" {

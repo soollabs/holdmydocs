@@ -852,22 +852,34 @@
       localStorage.setItem('hmd-zen', JSON.stringify(zenState));
     }
 
-    // Draft restoration: check for a saved draft on load
-    const draftKey = 'hmd-draft-' + cmHost.dataset.slug;
-    const savedDraft = localStorage.getItem(draftKey);
+    // Several new drafts can share a proposed path. Keep each in its own
+    // tab and history entry so a reload restores only that creation.
+    const editForm = $('#edit-form');
+    const baseInput = editForm.querySelector('input[name="basehash"]');
+    const creating = new URLSearchParams(location.search).get('do') === 'create';
+    const draftStorage = creating ? sessionStorage : localStorage;
+    let draftKey = 'hmd-draft-' + cmHost.dataset.slug;
+    if (creating) {
+      draftKey = history.state?.hmdNewDraft;
+      if (!draftKey) {
+        draftKey = 'hmd-new-draft-' + crypto.getRandomValues(new Uint32Array(3)).join('-');
+        history.replaceState({ ...history.state, hmdNewDraft: draftKey }, '');
+      }
+    }
+    const savedDraft = draftStorage.getItem(draftKey);
     if (savedDraft && savedDraft !== textarea.value && !window.hmdReadOnly) {
       if (confirm(window.hmdT('js.editor.restore_draft'))) {
         textarea.value = savedDraft;
       } else {
-        localStorage.removeItem(draftKey);
+        draftStorage.removeItem(draftKey);
       }
     }
 
     // A read-only instance lets people try the editor but keeps nothing, so it
     // neither restores nor saves a draft, and has no unsaved work to warn about.
     function saveDraft() {
-      if (window.hmdReadOnly) return;
-      localStorage.setItem(draftKey, textarea.value);
+      if (!dirty || window.hmdReadOnly) return;
+      draftStorage.setItem(draftKey, textarea.value);
     }
 
     // Word count: updates both the statusline context segment and zen status
@@ -1132,7 +1144,10 @@
     // Leave focus mode on save, and convert the native form submit into a
     // JSON mutation so a conflict or validation error renders inline and the
     // user's draft survives.
-    const editForm = $('#edit-form');
+    const pathInput = $('#new-slug');
+    if (creating) {
+      pathInput.addEventListener('invalid', () => { pathInput.closest('details').open = true; });
+    }
 
     function editPayload() {
       const hiddenInput = editForm.querySelector('input[name="hidden"]');
@@ -1140,8 +1155,8 @@
         title: $('#title').value,
         body: textarea.value,
         tags: parseTagsInput($('#tags').value),
-        new_slug: $('#new-slug').value,
-        base_hash: editForm.querySelector('input[name="basehash"]').value,
+        new_slug: pathInput.value,
+        base_hash: baseInput.value,
         hidden: !!(hiddenInput && hiddenInput.checked),
         from_hidden: isHiddenPage()
       };
@@ -1160,8 +1175,15 @@
     }
 
     function showConflict(conflict) {
-      const baseInput = editForm.querySelector('input[name="basehash"]');
-      if (baseInput && conflict.current_hash) baseInput.value = conflict.current_hash;
+      if (creating) {
+        // A new draft must never adopt the revision of another page.
+        showSaveError(window.hmdT('js.editor.path_taken'));
+        pathInput.closest('details').open = true;
+        pathInput.focus();
+        pathInput.select();
+        return;
+      }
+      if (conflict.current_hash) baseInput.value = conflict.current_hash;
       const banner = $('#conflict-banner');
       if (!banner) return;
       const text = $('#conflict-text');
@@ -1172,20 +1194,22 @@
     function submitEditForm() {
       if (!editForm || window.hmdReadOnly) return;
       clearSaveError();
-      const slug = cmHost.dataset.slug || document.body.dataset.slug || '';
-      const url = '/_/api/pages/' + encodeURIComponent(slug);
       const payload = editPayload();
+      // A new page has nothing to move from the proposed path, which
+      // another tab may already have saved.
+      const slug = creating ? payload.new_slug : cmHost.dataset.slug || document.body.dataset.slug || '';
+      const url = '/_/api/pages/' + encodeURIComponent(slug);
       if (!navigator.onLine) {
         queueMutation(url, payload);
         dirty = false;
-        localStorage.removeItem(draftKey);
+        draftStorage.removeItem(draftKey);
         if (statusContext) statusContext.textContent = window.hmdT('js.editor.offline');
         return;
       }
       mutateJSON(url, payload)
         .then(d => {
           dirty = false;
-          localStorage.removeItem(draftKey);
+          draftStorage.removeItem(draftKey);
           window.location.href = viewHref(d.slug, payload.hidden) + (d.index_warning ? '?index=pending' : '');
         })
         .catch(err => {
@@ -1322,6 +1346,11 @@
     const attachmentButton = $('.toolbar button[data-action="attachment"]');
     let attachmentUploads = 0;
 
+    function canAttach() {
+      if (creating) showSaveError(window.hmdT('js.editor.save_before_attach'));
+      return !creating && !window.hmdReadOnly;
+    }
+
     function updateAttachmentUploadStatus() {
       attachmentButton.disabled = attachmentUploads > 0;
       attachmentButton.textContent = attachmentUploads ? window.hmdT('js.editor.uploading', { Count: attachmentUploads }) : window.hmdT('js.editor.attach');
@@ -1334,7 +1363,7 @@
       code: () => wrapSelection('`', '`'),
       table: insertTable,
       image: insertImagePlaceholder,
-      attachment: () => attachmentInput.click(),
+      attachment: () => { if (canAttach()) attachmentInput.click(); },
       toc: insertTOC
     };
 
@@ -1356,7 +1385,7 @@
     }
 
     function handleAttachmentFiles(files, imagesOnly) {
-      if (window.hmdReadOnly) return;
+      if (!canAttach()) return;
       for (let file of files) {
         if (imagesOnly && !file.type.startsWith('image/')) continue;
 

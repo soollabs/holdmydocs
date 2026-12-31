@@ -359,7 +359,7 @@ func (app *App) handlePageGet(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Query().Get("do") {
 	case "":
 		app.handleViewPage(w, r)
-	case "edit":
+	case "edit", "create":
 		app.handleEditPage(w, r)
 	case "history":
 		app.handleHistory(w, r)
@@ -463,21 +463,31 @@ func (app *App) handleEditPage(w http.ResponseWriter, r *http.Request) {
 	page := wiki.Page{Slug: slug, Title: slug}
 	baseHash := ""
 
-	switch view, err := app.apiClient().ViewPage(r.Context(), slug); {
-	case err == nil:
-		page = wiki.Page{Slug: view.Slug, Title: view.Title, Tags: view.Tags, Body: view.Body}
-		baseHash = view.Hash
-	case errors.Is(err, os.ErrNotExist):
-		// Missing page: start a blank edit form.
-	default:
-		http.Error(w, "not found", http.StatusNotFound)
-		return
+	create := r.URL.Query().Get("do") == "create"
+	for n := 2; ; n++ {
+		// A sync can reach the file before the index. Only a missing file
+		// starts a blank draft, with an empty hash for the checked save.
+		view, err := app.apiClient().ViewPage(r.Context(), page.Slug)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		if !create {
+			page = wiki.Page{Slug: view.Slug, Title: view.Title, Tags: view.Tags, Body: view.Body}
+			baseHash = view.Hash
+			break
+		}
+		page.Slug = fmt.Sprintf("%s-%d", slug, n)
+		page.Title = page.Slug
 	}
 
 	app.render(w, r, http.StatusOK, "edit", TemplateData{
 		Authed:     true,
 		Title:      page.Title,
-		Slug:       slug,
+		Slug:       page.Slug,
 		Body:       page.Body,
 		BaseHash:   baseHash,
 		TagsInput:  strings.Join(page.Tags, ", "),

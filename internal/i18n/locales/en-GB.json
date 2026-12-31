@@ -1372,6 +1372,10 @@
     "description": "Screen reader notice in the editor: a match is on the given line, as in 'current match on line 4'.",
     "other": "on line"
   },
+  "js.editor.path_taken": {
+    "description": "A different page already occupies a new draft's path.",
+    "other": "A page already exists at this path. Choose another path and save again."
+  },
   "js.editor.previous": {
     "description": "Find panel button: go to the previous match.",
     "other": "Previous"
@@ -1403,6 +1407,10 @@
   "js.editor.restore_draft": {
     "description": "Confirmation offered when a locally saved draft exists.",
     "other": "A saved draft was found for this page. Restore it?"
+  },
+  "js.editor.save_before_attach": {
+    "description": "A draft needs a saved path before it can own uploaded attachments.",
+    "other": "Save this page before adding attachments."
   },
   "js.editor.selection_deleted": {
     "description": "Screen reader notice after deleting a selection in the editor.",

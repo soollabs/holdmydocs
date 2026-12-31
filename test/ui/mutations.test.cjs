@@ -32,7 +32,7 @@ class Element {
   }
 }
 
-function fixture(kind, responses) {
+function fixture(kind, responses, { creating = false, stored = new Map(), tab = {}, basehash = creating ? '' : 'old-hash' } = {}) {
   const document = new Element();
   document.body = new Element();
   document.body.dataset.slug = 'notes/page';
@@ -47,7 +47,7 @@ function fixture(kind, responses) {
   const configs = {
     page: {
       selector: '#edit-form', action: '/_/api/pages/notes%2Fpage',
-      values: { title: 'Draft title', tags: 'one, two', basehash: 'old-hash', hidden: '' }
+      values: { title: 'Draft title', tags: 'one, two', basehash, hidden: '' }
     },
     namespace: {
       selector: '.namespace-form', action: '/_/api/namespaces',
@@ -103,7 +103,7 @@ function fixture(kind, responses) {
   }
   if (kind === 'page') {
     add('#cm-host').dataset.slug = 'notes/page';
-    add('#editor-src', 'Unsaved Markdown');
+    add('#editor-src', creating ? '' : 'Saved Markdown');
     add('#new-slug', 'notes/page');
     add('#attachment-input');
     add('#save-error');
@@ -111,23 +111,25 @@ function fixture(kind, responses) {
     add('#conflict-text');
     add('#conflict-overwrite');
   }
-  const stored = new Map();
+  const storage = map => ({
+    getItem: key => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key)
+  });
   const calls = [];
-  const location = { pathname: '/notes/page', href: '', reload() { this.reloaded = true; } };
+  const location = { pathname: '/notes/page', search: creating ? '?do=create' : '?do=edit', href: '', reload() { this.reloaded = true; } };
   const browser = new Element();
   const context = {
-    console, document, location, navigator: { onLine: true },
+    console, document, location, URLSearchParams, navigator: { onLine: true },
     HMD: {
       EditorView, basicSetup: {}, markdown: () => ({}),
       HighlightStyle: { define: specs => specs },
       tags: new Proxy({}, { get: (_, name) => ({ name: String(name) }) }),
       syntaxHighlighting: highlighter => highlighter
     },
-    localStorage: {
-      getItem: key => stored.get(key) ?? null,
-      setItem: (key, value) => stored.set(key, String(value)),
-      removeItem: key => stored.delete(key)
-    },
+    localStorage: storage(stored), sessionStorage: storage(tab.session ||= new Map()),
+    history: tab.history ||= { replaceState(state) { this.state = state; } },
+    crypto: require('node:crypto').webcrypto,
     // Timers are intentionally not advanced: preview/debounce timers do not
     // participate in a save, and no fixed sleep is needed to await fetch.
     setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1,
@@ -144,12 +146,13 @@ function fixture(kind, responses) {
   context.window = context;
   context.hmdT = hmdT;
   vm.runInNewContext(source, context, { filename: 'app.js' });
+  const initialBody = elements['#editor-src']?.value;
   if (kind === 'page') {
     const listener = editorOptions.extensions.find(value => typeof value === 'function');
     listener({ docChanged: true, state: { doc: { toString: () => 'Unsaved Markdown' } } });
-    stored.set('hmd-draft-notes/page', 'Unsaved Markdown');
+    browser.emit('beforeunload');
   }
-  return { elements, fields, form, calls, stored, location, browser };
+  return { elements, fields, form, calls, stored, location, browser, initialBody };
 }
 
 // Drain promise work and callbacks without racing a wall-clock timeout.
@@ -213,6 +216,67 @@ test('page conflict keeps every draft field and retries against the fresh revisi
   assert.equal(f.calls[1].payload.base_hash, 'fresh-hash');
   assert.equal(f.calls[1].payload.body, 'Unsaved Markdown');
   assert.equal(f.location.href, '/notes/page');
+});
+
+test('New restores only the same creation, even with shared local storage', async () => {
+  const stored = new Map();
+  const tab = {};
+  const a = fixture('page', [], { creating: true, stored, tab });
+  assert.equal(a.initialBody, '');
+  const b = fixture('page', [{ status: 200, body: { slug: 'notes/page' } }], { creating: true, stored });
+  assert.equal(b.initialBody, '');
+  b.form.emit('submit');
+  await settle();
+  b.browser.emit('beforeunload');
+  assert.equal(fixture('page', [], { stored }).initialBody, 'Saved Markdown');
+  const next = fixture('page', [], { creating: true, stored, tab: { session: tab.session } });
+  assert.equal(next.initialBody, '');
+  assert.equal(fixture('page', [], { creating: true, stored, tab }).initialBody, 'Unsaved Markdown');
+});
+
+test('Edit of a missing explicit path still uses its saved draft', () => {
+  const stored = new Map([['hmd-draft-notes/page', 'Explicit path draft']]);
+  const f = fixture('page', [], { stored, basehash: '' });
+  assert.equal(f.initialBody, 'Explicit path draft');
+});
+
+test('a new page asks to save before uploading a dropped image', () => {
+  const f = fixture('page', [], { creating: true });
+  const event = f.elements['#cm-host'].emit('drop', { dataTransfer: { files: [{ type: 'image/png' }] } });
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(f.calls.length, 0);
+  assert.match(f.elements['#save-error'].textContent, /save/i);
+});
+
+test('a new page cannot overwrite a concurrent creation on retry', async () => {
+  const conflict = { status: 409, body: { conflict: { current_hash: 'their-hash' } } };
+  const tab = {};
+  const f = fixture('page', [conflict, conflict, { status: 200, body: { slug: 'notes/other' } }], { creating: true, tab });
+  const input = f.elements['#new-slug'];
+  const details = { open: false };
+  input.closest = selector => selector === 'details' ? details : null;
+  input.focus = input.select = () => {};
+
+  for (let i = 0; i < 2; i++) {
+    f.form.emit('submit');
+    await settle();
+    assert.equal(f.calls[i].payload.base_hash, '');
+    assert.equal(f.fields.basehash.value, '');
+    assert.equal(f.elements['#conflict-banner'].hidden, true);
+    assert.equal(f.elements['#save-error'].hidden, false);
+    assert.equal(details.open, true);
+    assert.deepEqual([...tab.session.values()], ['Unsaved Markdown']);
+  }
+  input.value = 'notes/other';
+  f.form.emit('submit');
+  await settle();
+  assert.equal(f.calls[2].url, '/_/api/pages/notes%2Fother');
+  assert.equal(f.calls[2].payload.base_hash, '');
+  assert.equal(f.calls[2].payload.body, 'Unsaved Markdown');
+  assert.equal(f.location.href, '/notes/other');
+  f.browser.emit('beforeunload');
+  assert.equal(tab.session.size, 0);
+  assert.equal(f.stored.has('hmd-draft-notes/page'), false);
 });
 
 test('namespace conflict preserves submitted settings and retries with the current hash', async () => {
